@@ -19,6 +19,8 @@ public partial class SmartNutriTrackerContext : DbContext
 
     public virtual DbSet<MenusDiario> MenusDiarios { get; set; }
 
+    public virtual DbSet<Notificacion> Notificaciones { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<Usuario> Usuarios { get; set; }
@@ -64,6 +66,22 @@ public partial class SmartNutriTrackerContext : DbContext
             entity.HasOne(d => d.Usuario).WithMany(p => p.MenusDiarios)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_MenusDiarios_Usuarios");
+        });
+
+        modelBuilder.Entity<Notificacion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Notifica__3214EC0706E35B1A");
+
+            entity.Property(e => e.Fecha).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.Leida).HasDefaultValue(false);
+
+            entity.HasOne(d => d.Usuario).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Notificaciones_Usuarios");
+
+            entity.HasOne(d => d.Estudiante).WithMany()
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Notificaciones_Estudiantes");
         });
 
         modelBuilder.Entity<Role>(entity =>

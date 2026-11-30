@@ -1,4 +1,10 @@
-﻿<div class="sidebar-container">
+﻿@rendermode InteractiveServer
+@implements IDisposable
+@using SmartNutriTracker.Servicios
+@inject ContadorNotificacionesServicio Contador
+@inject NavigationManager Navigation
+
+<div class="sidebar-container">
 
     <!-- IDENTIDAD DEL SISTEMA -->
     <div class="brand-container">
@@ -44,6 +50,17 @@
                 </NavLink>
             </div>
 
+            <div class="nav-item">
+                <NavLink class="nav-link" href="notificaciones">
+                    <span class="menu-icon">◷</span>
+                    <span>Notificaciones</span>
+                    @if (Contador.NoLeidas > 0)
+                    {
+                        <span class="nav-badge" title="@Contador.NoLeidas notificación(es) sin leer">@Contador.NoLeidas</span>
+                    }
+                </NavLink>
+            </div>
+
         </nav>
 
     </div>
@@ -67,6 +84,13 @@
                     <span class="menu-icon">◇</span>
                     <span>Seguridad</span>
                 </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <a class="nav-link" href="/swagger" target="_blank">
+                    <span class="menu-icon">▧</span>
+                    <span>API (Swagger)</span>
+                </a>
             </div>
 
         </nav>
@@ -117,3 +141,29 @@
     </div>
 
 </div>
+
+@code {
+
+    protected override async Task OnInitializedAsync()
+    {
+        Contador.Cambio += AlCambiarContador;
+        Navigation.LocationChanged += AlNavegar;
+        await Contador.ActualizarAsync();
+    }
+
+    private void AlCambiarContador() => InvokeAsync(StateHasChanged);
+
+    private async void AlNavegar(
+        object? sender,
+        Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        await Contador.ActualizarAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Contador.Cambio -= AlCambiarContador;
+        Navigation.LocationChanged -= AlNavegar;
+    }
+}

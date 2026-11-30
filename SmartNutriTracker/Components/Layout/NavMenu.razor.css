@@ -103,6 +103,32 @@
     flex-shrink: 0;
 }
 
+/* Contador de notificaciones sin leer (HU-28): pegado a la palabra */
+.nav-badge {
+    margin-left: 6px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+    color: #04150d;
+    border: 1px solid rgba(134, 239, 172, 0.55);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+    .nav-link:hover .nav-badge {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 12px rgba(16, 185, 129, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
 /* PIE DEL MENÚ */
 .sidebar-footer {
     margin-top: auto;

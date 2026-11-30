@@ -1,0 +1,286 @@
+@page "/notificaciones"
+@rendermode InteractiveServer
+
+@using SmartNutriTracker.Servicios
+@inject NotificacionServicio ServicioNotificaciones
+@inject AlertaServicio Alertas
+@inject AuditoriaServicio Auditoria
+@inject SesionServicio Sesion
+@inject ContadorNotificacionesServicio Contador
+
+<PageTitle>Notificaciones | SmartNutriTracker</PageTitle>
+
+<div class="rec-page">
+
+    <div class="rec-header">
+        <span class="rec-badge">
+            <span class="rec-badge-dot"></span>
+            EQUIPO 6 · HU-27 · HU-28
+        </span>
+        <h1>Notificaciones <span>internas</span></h1>
+        <p class="rec-subtitle">
+            Alertas de hábitos para docentes, recordatorios diarios y resumen de las
+            recomendaciones generadas. Las alertas se calculan sobre los menús registrados.
+        </p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="rec-alert-box @(esError ? "peligro" : "info") rec-mensaje">
+            <div class="rec-alert-icon">@(esError ? "⚠" : "✔")</div>
+            <div>
+                <div class="rec-alert-title">Resultado</div>
+                <p class="rec-alert-text">@mensaje</p>
+            </div>
+        </div>
+    }
+
+    <div class="rec-kpi-grid">
+        <div class="rec-kpi-card">
+            <div class="rec-kpi-tag">BANDEJA · SIN LEER</div>
+            <div class="rec-kpi-value">
+                @lista.Count(n => !n.Leida) <small>notificación(es)</small>
+            </div>
+            <p class="rec-kpi-desc">Ya leídas: @lista.Count(n => n.Leida). El contador del menú se actualiza solo.</p>
+        </div>
+
+        <div class="rec-kpi-card accent-blue">
+            <div class="rec-kpi-tag">ALERTAS · HU-27</div>
+            <div class="rec-kpi-value">
+                @lista.Count(n => n.Tipo == "alerta") <small>para docentes</small>
+            </div>
+            <p class="rec-kpi-desc">Exceso o déficit de calorías y exceso de grasas en los menús del día.</p>
+        </div>
+
+        <div class="rec-kpi-card accent-amber">
+            <div class="rec-kpi-tag">RECORDATORIOS · HU-28</div>
+            <div class="rec-kpi-value">
+                @lista.Count(n => n.Tipo == "recordatorio") <small>diarios</small>
+            </div>
+            <p class="rec-kpi-desc">Avisos para quienes aún no registraron su menú de hoy.</p>
+        </div>
+
+        <div class="rec-kpi-card">
+            <div class="rec-kpi-tag">RECOMENDACIONES</div>
+            <div class="rec-kpi-value">
+                @lista.Count(n => n.Tipo == "recomendacion") <small>resúmenes</small>
+            </div>
+            <p class="rec-kpi-desc">Cada plan generado deja aquí un resumen de IMC, meta y menú sugerido.</p>
+        </div>
+    </div>
+
+    <div class="rec-panel">
+        <h3 class="rec-label">FILTRAR BANDEJA</h3>
+
+        <div class="noti-filtros">
+            <button class="noti-filtro @(filtro == "todas" ? "activo" : "")" @onclick='() => CambiarFiltro("todas")'>Todas</button>
+            <button class="noti-filtro @(filtro == "mias" ? "activo" : "")" @onclick='() => CambiarFiltro("mias")'>Para mí</button>
+            <button class="noti-filtro @(filtro == "alerta" ? "activo" : "")" @onclick='() => CambiarFiltro("alerta")'>Alertas</button>
+            <button class="noti-filtro @(filtro == "recordatorio" ? "activo" : "")" @onclick='() => CambiarFiltro("recordatorio")'>Recordatorios</button>
+            <button class="noti-filtro @(filtro == "recomendacion" ? "activo" : "")" @onclick='() => CambiarFiltro("recomendacion")'>Recomendaciones</button>
+        </div>
+
+        <div class="noti-acciones">
+            <button class="rec-btn-primary noti-accion" @onclick="EvaluarAlertasAsync" disabled="@ocupado">Evaluar alertas de hoy</button>
+            <button class="rec-btn-primary noti-accion" @onclick="GenerarRecordatoriosAsync" disabled="@ocupado">Generar recordatorios</button>
+            <button class="rec-btn-primary noti-accion" @onclick="MarcarTodasAsync" disabled="@ocupado">Marcar todas como leídas</button>
+        </div>
+    </div>
+
+    <div class="rec-table-card">
+        <div class="rec-table-header">
+            <h3>Bandeja de notificaciones</h3>
+            <span class="rec-pill">@lista.Count registro(s)</span>
+        </div>
+
+        @if (cargando)
+        {
+            <div class="rec-empty-state">Cargando notificaciones...</div>
+        }
+        else if (lista.Count == 0)
+        {
+            <div class="rec-empty-state">No hay notificaciones en este filtro.</div>
+        }
+        else
+        {
+            <div class="noti-lista">
+                @foreach (var n in lista)
+                {
+                    <article class="rec-alert-box @n.Nivel noti-item @(n.Leida ? "leida" : "")">
+                        <div class="rec-alert-icon">
+                            @(n.Tipo == "alerta" ? "⚠" : n.Tipo == "recordatorio" ? "◷" : "★")
+                        </div>
+
+                        <div class="noti-cuerpo">
+                            <div class="rec-alert-title">@n.Titulo</div>
+                            <p class="rec-alert-text">@n.Mensaje</p>
+                            <div class="noti-meta">
+                                <span class="rec-pill">@TipoLegible(n.Tipo)</span>
+                                <span class="rec-pill">@n.Fecha.ToString("dd/MM/yyyy HH:mm")</span>
+                                @if (!string.IsNullOrEmpty(n.EstudianteNombre))
+                                {
+                                    <span class="rec-pill">Estudiante: <strong>@n.EstudianteNombre</strong></span>
+                                }
+                                @if (!string.IsNullOrEmpty(n.DestinatarioNombre))
+                                {
+                                    <span class="rec-pill">Para: @n.DestinatarioNombre</span>
+                                }
+                                else
+                                {
+                                    <span class="rec-pill">General</span>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!n.Leida)
+                        {
+                            <button class="rec-btn-primary noti-accion" @onclick="() => MarcarLeidaAsync(n)">Marcar leída</button>
+                        }
+                        else
+                        {
+                            <span class="noti-leida">Leída</span>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </div>
+
+</div>
+
+@code {
+    private List<NotificacionDto> lista = new();
+    private string filtro = "todas";
+    private string mensaje = "";
+    private bool esError;
+    private bool cargando = true;
+    private bool ocupado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        try
+        {
+            var tipo = filtro is "alerta" or "recordatorio" or "recomendacion" ? filtro : null;
+            lista = await ServicioNotificaciones.ListarAsync(
+                Sesion.UsuarioId,
+                todas: filtro != "mias",
+                tipo: tipo);
+
+            await Contador.ActualizarAsync();
+        }
+        catch (Exception)
+        {
+            Avisar("No se pudo cargar el centro de notificaciones.", true);
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task CambiarFiltro(string nuevo)
+    {
+        filtro = nuevo;
+        mensaje = "";
+        await Cargar();
+    }
+
+    private async Task MarcarLeidaAsync(NotificacionDto notificacion)
+    {
+        try
+        {
+            await ServicioNotificaciones.MarcarLeidaAsync(notificacion.Id);
+            var indice = lista.IndexOf(notificacion);
+            if (indice >= 0)
+            {
+                lista[indice] = notificacion with { Leida = true };
+            }
+            Avisar("Notificación marcada como leída.", false);
+            await Contador.ActualizarAsync();
+        }
+        catch (Exception)
+        {
+            Avisar("No se pudo marcar la notificación.", true);
+        }
+    }
+
+    private async Task MarcarTodasAsync()
+    {
+        ocupado = true;
+        try
+        {
+            var cantidad = await ServicioNotificaciones.MarcarTodasLeidasAsync(Sesion.UsuarioId);
+            await Auditoria.RegistrarAsync(Sesion.UsuarioId, "NOTIFICACIONES_LEIDAS", $"{cantidad} notificación(es) marcadas como leídas.");
+            Avisar(cantidad > 0 ? $"{cantidad} notificación(es) marcadas como leídas." : "No había notificaciones pendientes.", false);
+            await Cargar();
+        }
+        catch (Exception)
+        {
+            Avisar("No se pudieron marcar las notificaciones.", true);
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    private async Task GenerarRecordatoriosAsync()
+    {
+        ocupado = true;
+        try
+        {
+            var creadas = await ServicioNotificaciones.GenerarRecordatoriosDiariosAsync();
+            await Auditoria.RegistrarAsync(Sesion.UsuarioId, "RECORDATORIOS_GENERADOS", $"{creadas} recordatorio(s) diario(s) creados.");
+            Avisar(creadas > 0 ? $"{creadas} recordatorio(s) diario(s) creado(s)." : "Todos los usuarios ya registraron su menú de hoy.", false);
+            await Cargar();
+        }
+        catch (Exception)
+        {
+            Avisar("No se pudieron generar los recordatorios.", true);
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    private async Task EvaluarAlertasAsync()
+    {
+        ocupado = true;
+        try
+        {
+            var creadas = await Alertas.EvaluarTodosAsync(DateOnly.FromDateTime(DateTime.Today));
+            await Auditoria.RegistrarAsync(Sesion.UsuarioId, "ALERTAS_EVALUADAS", $"{creadas} alerta(s) enviada(s) a docentes.");
+            Avisar(creadas > 0 ? $"{creadas} alerta(s) enviada(s) a los docentes." : "No se detectaron límites excedidos hoy.", false);
+            await Cargar();
+        }
+        catch (Exception)
+        {
+            Avisar("No se pudieron evaluar las alertas.", true);
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    private static string TipoLegible(string tipo) => tipo switch
+    {
+        "alerta" => "ALERTA",
+        "recordatorio" => "RECORDATORIO",
+        "recomendacion" => "RECOMENDACIÓN",
+        _ => tipo.ToUpperInvariant()
+    };
+
+    private void Avisar(string texto, bool error)
+    {
+        mensaje = texto;
+        esError = error;
+    }
+}

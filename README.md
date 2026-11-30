@@ -83,6 +83,30 @@ Esta área busca facilitar la administración de información nutricional y la o
 | HU-16 | Crear menús diarios | Mediante la organización de alimentos en menús asociados a una fecha y a un usuario responsable. |
 | HU-17 | Consultar resumen nutricional | Mediante el cálculo y la presentación de los valores nutricionales de los alimentos incluidos en cada menú. |
 
+### Equipo 5: Recomendaciones Inteligentes
+
+Esta área se encarga de generar menús saludables personalizados a partir del perfil nutricional, el IMC y el objetivo elegido por el estudiante.
+
+| Código | Historia de usuario | ¿Cómo la aborda SmartNutriTracker? |
+|---|---|---|
+| HU-23 | Recomendación inteligente | Mediante un motor que selecciona alimentos activos de SQL Server y arma un menú sugerido por comidas (desayuno, almuerzo, merienda escolar y cena) con porciones ajustadas al perfil. |
+| HU-24 | Modelo nutricional según IMC | Mediante el cálculo del IMC y su clasificación según la OMS, utilizada para ajustar calorías, macronutrientes, agua y recomendaciones del menú. |
+| HU-25 | Ajustes de recomendación según objetivos | Mediante la elección de "Bajar de peso", "Mantener peso" o "Ganar peso", que modifica el déficit o superávit calórico y la distribución de macros. Si no se elige un objetivo, se infiere automáticamente del IMC. |
+| HU-26 | Servicio de cálculo nutricional automático | Mediante el cálculo de la tasa metabólica basal y el gasto energético (Mifflin-St Jeor), además del resumen automático de calorías, proteínas, carbohidratos, grasas y fibra por alimento, menú y día. |
+
+> En HU-26, los valores nutricionales de un alimento se toman por porción y `MenuAlimento.Cantidad` se interpreta como número de porciones.
+
+### Equipo 6: Notificaciones, alertas y documentación
+
+Esta área se encarga de avisar a los docentes sobre hábitos no saludables, mantener la bandeja de notificaciones internas, registrar la actividad global y documentar la API.
+
+| Código | Historia de usuario | ¿Cómo la aborda SmartNutriTracker? |
+|---|---|---|
+| HU-27 | Alertas de hábitos no saludables | Mediante la evaluación de los menús diarios frente a límites configurables de calorías y grasas; las alertas se envían a los docentes al registrar alimentos, al iniciar la app o desde la API. |
+| HU-28 | Notificaciones internas y recordatorios | Mediante una bandeja por usuario con filtros y estado de lectura, un contador de no leídas en el menú lateral y recordatorios diarios para quienes aún no registraron su menú. |
+| HU-29 | Logs globales de errores y acciones | Mediante un logger a archivo, un middleware que registra solicitudes y errores no controlados, la auditoría en `LogsAuditoria` y la consulta de logs por API. |
+| HU-32 | Documentación de la API | Mediante Swagger UI en `/swagger` y el documento OpenAPI en `/openapi/v1.json`, con todos los grupos de endpoints documentados. |
+
 ### Estado de implementación
 
 Las historias de usuario se encuentran en distintas etapas de desarrollo. La siguiente clasificación permite diferenciar las funcionalidades disponibles de aquellas que todavía requieren implementación.
@@ -111,6 +135,8 @@ Estas historias constituyen la base funcional del proyecto y orientan su evoluci
 | Gestión de alimentos | Módulo destinado a administrar alimentos e información nutricional. |
 | Menús diarios | Módulo destinado a organizar menús nutricionales. |
 | Auditoría | Base de datos preparada para almacenar registros de eventos. |
+| Notificaciones | Bandeja interna con alertas, recordatorios y resúmenes de recomendaciones. |
+| Alertas nutricionales | Evaluación de los límites diarios de los menús con aviso a los docentes. |
 
 > El proyecto se encuentra en desarrollo. Algunas funcionalidades están implementadas y otras forman parte de las siguientes etapas de construcción.
 
@@ -143,6 +169,7 @@ El proyecto utiliza **SQL Server LocalDB** como motor de base de datos.
 | MenusDiarios | Registra los menús diarios. |
 | MenuAlimentos | Relaciona los alimentos con los menús. |
 | LogsAuditoria | Almacena registros de auditoría. |
+| Notificaciones | Alertas, recordatorios, resúmenes de recomendaciones y estado de lectura. |
 
 ### Roles del sistema
 
@@ -152,6 +179,34 @@ El proyecto utiliza **SQL Server LocalDB** como motor de base de datos.
 | Docente | Seguimiento de estudiantes. |
 | Estudiante | Consulta y registro de información. |
 | Nutricionista | Gestión nutricional y alimentos. |
+
+### Conexión desde SQL Server Management Studio (SSMS)
+
+1. Abre SSMS y selecciona **Connect → Database Engine**.
+2. Usa estos datos:
+
+| Campo | Valor |
+|---|---|
+| Server type | Database Engine |
+| Server name | `(localdb)\MSSQLLocalDB` |
+| Authentication | Windows Authentication |
+| Connect to database | `SmartNutriTracker` (o deja `<default>` y selecciónala después en Databases) |
+
+3. Si aparece un aviso de certificado, abre **Options → Additional connection parameters** y agrega `TrustServerCertificate=True`.
+
+> LocalDB trabaja por usuario de Windows: abre SSMS con el mismo usuario con el que se ejecuta la aplicación (`ALUMNO` en este equipo).
+
+Archivos físicos de la base de datos:
+- `C:\Users\ALUMNO\SmartNutriTracker.mdf`
+- `C:\Users\ALUMNO\SmartNutriTracker_log.ldf`
+
+Consulta rápida para verificar la conexión:
+
+```sql
+USE SmartNutriTracker;
+SELECT * FROM dbo.Notificaciones;
+SELECT * FROM dbo.Usuarios;
+```
 
 ## 🚀 Instalación y ejecución
 
@@ -185,7 +240,7 @@ Abre `appsettings.json` y verifica que la cadena de conexión corresponda a tu i
 }
 ```
 
-Asegúrate de que la base de datos y sus tablas estén creadas antes de ejecutar la aplicación.
+No hace falta crear la base de datos manualmente: al iniciar, la aplicación ejecuta `EnsureCreatedAsync()` y un `CREATE TABLE` condicional para agregar `Notificaciones` sin borrar datos existentes.
 
 ### 4. Restaurar dependencias
 
@@ -212,26 +267,49 @@ También puedes iniciar el proyecto directamente desde Visual Studio.
 ```text
 SmartNutriTracker/
 │
+├── Api/
+│   ├── ApiEndpoints.cs                 # Swagger UI y endpoints de alimentos/nutrición
+│   ├── NotificacionesEndpoints.cs      # Notificaciones, alertas y logs
+│   └── RecomendacionesEndpoints.cs     # Generación de recomendaciones
+│
 ├── Components/
 │   ├── Layout/
 │   │   ├── MainLayout.razor
-│   │   └── NavMenu.razor
+│   │   ├── NavMenu.razor               # Incluye el contador de no leídas
+│   │   └── ReconnectModal.razor
 │   │
 │   ├── Pages/
 │   │   ├── Home.razor
 │   │   ├── Login.razor
-│   │   └── Registro.razor
+│   │   ├── Registro.razor
+│   │   ├── Alimentos.razor
+│   │   ├── Menus.razor
+│   │   ├── Imc.razor
+│   │   ├── Recomendaciones.razor
+│   │   ├── Notificaciones.razor        # Bandeja con estilo de Recomendaciones
+│   │   └── Usuarios.razor / Seguridad.razor
 │   │
 │   ├── App.razor
 │   └── Routes.razor
 │
+├── Logging/
+│   └── ArchivoLoggerProvider.cs        # Log global a logs/
+│
+├── Middleware/
+│   └── RegistroSolicitudesMiddleware.cs # Solicitudes y errores globales
+│
 ├── Modelos/
-│   ├── Usuario.cs
-│   ├── Role.cs
+│   ├── Usuario.cs / Role.cs
+│   ├── Alimento.cs / MenusDiario.cs / MenuAlimento.cs
+│   ├── LogsAuditorium.cs
+│   ├── Notificacion.cs
 │   └── SmartNutriTrackerContext.cs
 │
 ├── Servicios/
-│   └── UsuarioServicio.cs
+│   ├── UsuarioServicio.cs / ImcServicio.cs / NutricionServicio.cs
+│   ├── RecomendacionServicio.cs / AuditoriaServicio.cs / SesionServicio.cs
+│   ├── NotificacionServicio.cs / AlertaServicio.cs
+│   └── ContadorNotificacionesServicio.cs
 │
 ├── wwwroot/
 │   ├── app.css
@@ -275,13 +353,37 @@ Proyecto académico desarrollado como parte de la asignatura de **Programación 
 
 </div>
 
-## ✅ Historias de usuario implementadas
+## 🔔 Notificaciones, alertas y logs (Equipo 6)
 
-| HU | Descripción | Dónde |
-|----|-------------|-------|
-| HU-26 | Servicio de cálculo nutricional automático (calorías y macros por alimento, menú y día) | `Servicios/NutricionServicio.cs` |
-| HU-29 | Logs globales: logger a archivo (`logs/`) y auditoría de acciones en `LogsAuditoria` | `Logging/ArchivoLoggerProvider.cs`, `Servicios/AuditoriaServicio.cs` |
-| HU-24 | Modelo nutricional según IMC (cálculo, categoría OMS y recomendación de menú) | `Servicios/ImcServicio.cs` |
-| HU-32 | Documentación de la API con Swagger UI en `/swagger` (OpenAPI en `/openapi/v1.json`) | `Api/ApiEndpoints.cs` |
+- **HU-27 – Alertas:** al agregar o quitar alimentos de un menú se evalúa el total del día por estudiante. Si supera `CaloriasMaximas`, baja de `CaloriasMinimas` o supera `PorcentajeGrasaMaximo`, se crea una alerta para todos los docentes. También se pueden evaluar todas con `POST /api/alertas/evaluar` o con el botón "Evaluar alertas de hoy".
+- **HU-28 – Recordatorios y bandeja:** al iniciar la aplicación (y desde el botón "Generar recordatorios" o `POST /api/notificaciones/recordatorios`) se crea un recordatorio para cada usuario activo que aún no registró menú en la fecha actual. La página `/notificaciones` usa el mismo estilo visual que Recomendaciones y el menú lateral muestra una insignia verde con el número de notificaciones sin leer, leída desde la base de datos y actualizada automáticamente al marcar como leídas.
+- **Notificación por recomendación:** al generar una recomendación desde la interfaz o desde la API se guarda automáticamente un resumen en la bandeja. Si hay sesión iniciada, se dirige a ese usuario; si no, queda como notificación general.
+- **HU-29 – Logs:** logger global a archivo (`logs/smartnutri-AAAAMMDD.log`), filtros configurables en `appsettings.json`, middleware de solicitudes/errores y auditoría en `LogsAuditoria`. Las últimas líneas se consultan en `GET /api/logs`.
+- **HU-32 – Swagger:** UI en `/swagger`, documento OpenAPI en `/openapi/v1.json`. Incluye todos los grupos: Alimentos, Nutrición, Recomendaciones, Notificaciones, Alertas y Logs.
 
-> En HU-26, los valores nutricionales de un alimento se toman por porción y `MenuAlimento.Cantidad` se interpreta como número de porciones.
+### Endpoints nuevos
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/notificaciones?usuarioId=&todas=&tipo=` | Lista notificaciones (filtro por tipo: `alerta`, `recordatorio`, `recomendacion`) |
+| GET | `/api/notificaciones/conteo` | Cantidad de notificaciones sin leer |
+| POST | `/api/notificaciones/{id}/leida` | Marca una notificación como leída |
+| POST | `/api/notificaciones/marcar-todas` | Marca como leídas las notificaciones del usuario y las generales |
+| POST | `/api/notificaciones/recordatorios` | Genera los recordatorios diarios (HU-28) |
+| GET | `/api/alertas?fecha=` | Lista las alertas enviadas |
+| POST | `/api/alertas/evaluar` | Evalúa límites de hoy, o un estudiante con `{ "usuarioId": 1, "fecha": "2026-11-30" }` |
+| GET | `/api/logs?lineas=50` | Últimas líneas del log global (HU-29) |
+
+### Configuración de límites
+
+En `appsettings.json`:
+
+```json
+"LimitesAlertas": {
+  "CaloriasMaximas": 2500,
+  "CaloriasMinimas": 1200,
+  "PorcentajeGrasaMaximo": 40
+}
+```
+
+La tabla `Notificaciones` se crea automáticamente al iniciar. Si la base de datos ya existía de una versión anterior, se agrega sin borrar los datos existentes.

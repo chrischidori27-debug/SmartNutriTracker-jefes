@@ -15,12 +15,13 @@ namespace SmartNutriTracker.Api
                 int edad,
                 string sexo,
                 ObjetivoNutricional? objetivo,
+                int? usuarioId,
                 RecomendacionServicio servicio) =>
             {
                 try
                 {
                     var plan = await servicio.GenerarRecomendacionAsync(
-                        pesoKg, altura, edad, sexo, objetivo);
+                        pesoKg, altura, edad, sexo, objetivo, usuarioId);
                     return Results.Ok(plan);
                 }
                 catch (ArgumentOutOfRangeException ex)
@@ -30,6 +31,7 @@ namespace SmartNutriTracker.Api
             })
             .WithName("GenerarRecomendacionMenu")
             .WithSummary("Genera un menú saludable personalizado según IMC, edad, sexo y objetivo (HU-23, HU-24, HU-25, HU-26).")
+            .WithDescription("El parámetro opcional usuarioId dirige a ese usuario la notificación resumida de la recomendación.")
             .Produces<PlanRecomendacionDto>()
             .Produces(StatusCodes.Status400BadRequest);
         }

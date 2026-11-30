@@ -3,6 +3,7 @@
 
 @using SmartNutriTracker.Servicios
 @inject UsuarioServicio UsuarioServicio
+@inject SesionServicio Sesion
 @inject NavigationManager Navigation
 
 <PageTitle>Iniciar sesión | SmartNutriTracker</PageTitle>
@@ -247,6 +248,7 @@
                 return;
             }
 
+            Sesion.Iniciar(usuario);
             Mensaje = $"Bienvenido, {usuario.Nombre} ({usuario.Rol.Nombre}).";
             StateHasChanged();
 

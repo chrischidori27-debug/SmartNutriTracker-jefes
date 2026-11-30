@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @using SmartNutriTracker.Servicios
 @inject RecomendacionServicio RecomendacionService
+@inject SesionServicio Sesion
 
 <PageTitle>Recomendaciones Inteligentes | SmartNutriTracker</PageTitle>
 
@@ -62,6 +63,14 @@
         @if (!string.IsNullOrEmpty(mensajeError))
         {
             <div class="rec-alert-error">@mensajeError</div>
+        }
+
+        @if (notificacionCreada)
+        {
+            <div class="adm-msg ok">
+                Recomendación creada y resguardada en
+                <NavLink href="notificaciones">Notificaciones</NavLink>.
+            </div>
         }
     </div>
 
@@ -237,10 +246,12 @@
     private string objetivoSeleccionado = "";
     private string? mensajeError;
     private PlanRecomendacionDto? plan;
+    private bool notificacionCreada;
 
     private async Task CalcularAsync()
     {
         mensajeError = null;
+        notificacionCreada = false;
         try
         {
             ObjetivoNutricional? objetivo = Enum.TryParse<ObjetivoNutricional>(objetivoSeleccionado, out var parsed)
@@ -248,7 +259,8 @@
                 : null;
 
             plan = await RecomendacionService.GenerarRecomendacionAsync(
-                pesoKg, altura, edad, sexo, objetivo);
+                pesoKg, altura, edad, sexo, objetivo, Sesion.UsuarioId);
+            notificacionCreada = true;
         }
         catch (Exception ex)
         {

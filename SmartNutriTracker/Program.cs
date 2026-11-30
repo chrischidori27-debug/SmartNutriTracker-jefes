@@ -3,8 +3,32 @@ using SmartNutriTracker.Api;
 using SmartNutriTracker.Logging;
 using SmartNutriTracker.Modelos;
 using SmartNutriTracker.Servicios;
+using SmartNutriTracker.Middleware;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+
+// HU-27: tabla nueva. Si la base de datos ya existía, EnsureCreated no la agrega;
+// este SQL con IF NOT EXISTS deja el esquema al día sin borrar información.
+const string SqlAsegurarNotificaciones = """
+IF OBJECT_ID(N'dbo.Notificaciones', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[Notificaciones](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_Notificaciones] PRIMARY KEY CLUSTERED,
+        [UsuarioId] int NULL,
+        [EstudianteId] int NULL,
+        [Tipo] nvarchar(50) NOT NULL,
+        [Nivel] nvarchar(20) NOT NULL,
+        [Titulo] nvarchar(200) NOT NULL,
+        [Mensaje] nvarchar(1000) NOT NULL,
+        [Leida] bit NOT NULL CONSTRAINT [DF_Notificaciones_Leida] DEFAULT ((0)),
+        [Fecha] datetime2 NOT NULL CONSTRAINT [DF_Notificaciones_Fecha] DEFAULT (sysdatetime()),
+        [FechaLectura] datetime2 NULL,
+        [Clave] nvarchar(200) NULL,
+        CONSTRAINT [FK_Notificaciones_Usuarios] FOREIGN KEY ([UsuarioId]) REFERENCES [dbo].[Usuarios]([Id]),
+        CONSTRAINT [FK_Notificaciones_Estudiantes] FOREIGN KEY ([EstudianteId]) REFERENCES [dbo].[Usuarios]([Id])
+    );
+END
+""";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,8 +65,27 @@ builder.Services.AddScoped<ImcServicio>();
 // Equipo 5 (HU-23 a HU-26): motor de recomendaciones inteligentes
 builder.Services.AddScoped<RecomendacionServicio>();
 
+// Equipo 6: notificaciones, alertas y sesión de la interfaz
+builder.Services.AddScoped<NotificacionServicio>();
+builder.Services.AddScoped<ContadorNotificacionesServicio>();
+builder.Services.AddScoped<AlertaServicio>();
+builder.Services.AddScoped<SesionServicio>();
+builder.Services.Configure<LimitesAlertas>(
+    builder.Configuration.GetSection("LimitesAlertas"));
+
 // HU-32: documento OpenAPI (Swagger)
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((documento, _, _) =>
+    {
+        documento.Info.Title = "SmartNutriTracker API";
+        documento.Info.Version = "v1";
+        documento.Info.Description =
+            "API REST de SmartNutriTracker: alimentos, menús, nutrición, recomendaciones, " +
+            "notificaciones, alertas y logs. Documentación de la UI en /swagger.";
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 
@@ -78,12 +121,25 @@ using (var scope = app.Services.CreateScope())
         }
 
         await context.SaveChangesAsync();
+
+        // La tabla de notificaciones puede no existir en una BD creada antes.
+        await context.Database.ExecuteSqlRawAsync(SqlAsegurarNotificaciones);
+
+        // Equipo 6: deja la bandeja lista al arrancar (HU-27 y HU-28).
+        var notificaciones = scope.ServiceProvider.GetRequiredService<NotificacionServicio>();
+        var alertas = scope.ServiceProvider.GetRequiredService<AlertaServicio>();
+
+        await notificaciones.GenerarRecordatoriosDiariosAsync();
+        await alertas.EvaluarTodosAsync(DateOnly.FromDateTime(DateTime.Today));
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "No se pudo inicializar la base de datos. Revisa la cadena de conexión.");
     }
 }
+
+// HU-29: middleware global de logs y errores.
+app.UseMiddleware<RegistroSolicitudesMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -104,6 +160,9 @@ app.MapApiEndpoints();
 
 // Equipo 5 (HU-23 a HU-26): endpoints de recomendaciones inteligentes
 app.MapRecomendacionesEndpoints();
+
+// Equipo 6 (HU-27, HU-28, HU-29 y HU-32)
+app.MapNotificacionEndpoints();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

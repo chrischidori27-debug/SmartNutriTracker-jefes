@@ -63,17 +63,20 @@ namespace SmartNutriTracker.Servicios
         private readonly IDbContextFactory<SmartNutriTrackerContext> _contextFactory;
         private readonly ImcServicio _imcServicio;
         private readonly NutricionServicio _nutricionServicio;
+        private readonly NotificacionServicio _notificaciones;
         private readonly ILogger<RecomendacionServicio> _logger;
 
         public RecomendacionServicio(
             IDbContextFactory<SmartNutriTrackerContext> contextFactory,
             ImcServicio imcServicio,
             NutricionServicio nutricionServicio,
+            NotificacionServicio notificaciones,
             ILogger<RecomendacionServicio> logger)
         {
             _contextFactory = contextFactory;
             _imcServicio = imcServicio;
             _nutricionServicio = nutricionServicio;
+            _notificaciones = notificaciones;
             _logger = logger;
         }
 
@@ -82,7 +85,8 @@ namespace SmartNutriTracker.Servicios
             decimal altura,
             int edad,
             string sexo,
-            ObjetivoNutricional? objetivoUsuario = null)
+            ObjetivoNutricional? objetivoUsuario = null,
+            int? usuarioId = null)
         {
             // 1. HU-24: Cálculo y clasificación de IMC
             var resultadoImc = _imcServicio.Calcular(pesoKg, altura);
@@ -210,6 +214,15 @@ namespace SmartNutriTracker.Servicios
                 "Recomendación avanzada generada (IMC: {Imc}, Alertas: {Alertas}, Objetivo: {Objetivo}).",
                 resultadoImc.Imc, alertas.Count, objetivo);
 
+            // Cada recomendación creada deja un resumen en el centro de notificaciones.
+            await _notificaciones.CrearAsync(
+                usuarioId,
+                "recomendacion",
+                $"Nueva recomendación: {resultadoImc.Categoria}",
+                $"IMC {resultadoImc.Imc:0.0} · Meta {caloriasObjetivo:0} kcal/día · Objetivo {FormatearObjetivo(objetivo)} · " +
+                $"{menuSugerido.Count} alimento(s) sugerido(s). Consulta el detalle en Recomendaciones.",
+                "info");
+
             return new PlanRecomendacionDto(
                 resultadoImc.Imc,
                 resultadoImc.Categoria,
@@ -230,6 +243,13 @@ namespace SmartNutriTracker.Servicios
                 menuSugerido,
                 resumenAcumulado);
         }
+
+        private static string FormatearObjetivo(ObjetivoNutricional objetivo) => objetivo switch
+        {
+            ObjetivoNutricional.BajarPeso => "Bajar de peso",
+            ObjetivoNutricional.GanarPeso => "Ganar peso",
+            _ => "Mantener peso"
+        };
 
         private static List<AlertaNutricionalDto> GenerarAlertas(
             decimal imc, ObjetivoNutricional objetivo, bool elegidoPorUsuario)

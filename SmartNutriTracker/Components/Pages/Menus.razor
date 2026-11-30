@@ -8,6 +8,7 @@
 @inject IDbContextFactory<SmartNutriTrackerContext> DbFactory
 @inject NutricionServicio Nutricion
 @inject AuditoriaServicio Auditoria
+@inject AlertaServicio Alertas
 
 <PageTitle>Menús diarios | SmartNutriTracker</PageTitle>
 
@@ -422,10 +423,35 @@
             cantidadSel = 1;
             Avisar("Alimento agregado al menú.", false);
             await Cargar();
+            await EvaluarAlertasAsync();
         }
         catch (Exception)
         {
             Avisar("No se pudo agregar el alimento al menú.", true);
+        }
+    }
+
+    // HU-27: cada cambio en el menú vuelve a revisar los límites.
+    private async Task EvaluarAlertasAsync()
+    {
+        if (menuSeleccionado == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var resultado = await Alertas.EvaluarAsync(
+                menuSeleccionado.UsuarioId, menuSeleccionado.Fecha);
+
+            if (resultado is { Alertas.Count: > 0 })
+            {
+                Avisar($"Alimento guardado. Se enviaron {resultado.NotificacionesCreadas} alerta(s) a los docentes.", false);
+            }
+        }
+        catch (Exception)
+        {
+            // Una falla al evaluar no debe impedir el registro del menú.
         }
     }
 
@@ -443,6 +469,7 @@
 
             Avisar("Alimento quitado del menú.", false);
             await Cargar();
+            await EvaluarAlertasAsync();
         }
         catch (Exception)
         {
