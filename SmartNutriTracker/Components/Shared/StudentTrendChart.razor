@@ -1,0 +1,75 @@
+@using SmartNutriTracker.Api
+@using Microsoft.AspNetCore.Components
+@using System.Globalization
+
+@if (Puntos.Count < 2)
+{
+    <p class="trend-empty">Registra al menos dos controles para ver la tendencia.</p>
+}
+else
+{
+    <svg class="student-trend-svg"
+         viewBox="0 0 640 260"
+         role="img"
+         aria-label="Tendencia de @NombreMetrica">
+        <line x1="40" y1="30" x2="40" y2="210" class="trend-axis" />
+        <line x1="40" y1="210" x2="600" y2="210" class="trend-axis" />
+        <polyline points="@Linea" class="trend-line" />
+        @foreach (var punto in Puntos)
+        {
+            <circle cx="@punto.X" cy="@punto.Y" r="5" class="trend-point">
+                <title>@punto.Fecha.ToString("dd/MM/yyyy"): @punto.Valor.ToString("0.0") @Unidad</title>
+            </circle>
+        }
+    </svg>
+    <div class="trend-labels">
+        <span>@Puntos.First().Fecha.ToString("dd/MM") · @Puntos.First().Valor.ToString("0.0") @Unidad</span>
+        <span>@Puntos.Last().Fecha.ToString("dd/MM") · @Puntos.Last().Valor.ToString("0.0") @Unidad</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ControlDTO> Controles { get; set; } = Array.Empty<ControlDTO>();
+
+    [Parameter]
+    public string Metrica { get; set; } = "peso";
+
+    private string Unidad => Metrica == "imc" ? "IMC" : "kg";
+    private string NombreMetrica => Metrica == "imc" ? "IMC" : "peso";
+
+    private List<Punto> Puntos
+    {
+        get
+        {
+            var controles = Controles
+                .OrderBy(control => control.Fecha)
+                .TakeLast(10)
+                .ToList();
+            if (controles.Count == 0)
+            {
+                return new List<Punto>();
+            }
+
+            var valores = controles
+                .Select(control => Metrica == "imc" ? control.Imc : control.Peso)
+                .ToList();
+            var minimo = valores.Min();
+            var rango = valores.Max() - minimo;
+
+            return controles.Select((control, index) =>
+            {
+                var valor = valores[index];
+                var proporcion = rango == 0 ? 0.5 : (valor - minimo) / rango;
+                var x = controles.Count == 1 ? 320 : 40 + index * (560d / (controles.Count - 1));
+                var y = 190 - proporcion * 150;
+                return new Punto(x, y, valor, control.Fecha);
+            }).ToList();
+        }
+    }
+
+    private string Linea => string.Join(" ", Puntos.Select(p =>
+        $"{p.X.ToString("0.#", CultureInfo.InvariantCulture)},{p.Y.ToString("0.#", CultureInfo.InvariantCulture)}"));
+
+    private sealed record Punto(double X, double Y, double Valor, DateOnly Fecha);
+}

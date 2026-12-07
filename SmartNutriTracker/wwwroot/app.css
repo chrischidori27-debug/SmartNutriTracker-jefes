@@ -314,3 +314,26 @@ body,
 .adm-macros span { display: block; font-size: 11px; color: var(--color-apagado); font-weight: 700; }
 .adm-macros strong { font-size: 18px; }
 .adm-card .validation-message { font-size: 12px; margin-top: 4px; }
+
+@media print {
+    .sidebar,
+    .top-header {
+        display: none !important;
+    }
+
+    .page {
+        display: block !important;
+        min-height: unset !important;
+    }
+
+    .main-content,
+    .content-area {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body {
+        background: #ffffff !important;
+    }
+}

@@ -1,0 +1,395 @@
+@page "/estudiantes"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.JSInterop
+@using SmartNutriTracker.Api
+@using SmartNutriTracker.Servicios
+@inject PerfilEstudianteServicio Perfiles
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Estudiantes | SmartNutriTracker</PageTitle>
+
+@if (!PuedeGestionar)
+{
+    <div class="adm-page">
+        <div class="adm-msg error">Inicia sesión con un rol autorizado para gestionar perfiles estudiantiles.</div>
+    </div>
+}
+else
+{
+    <div class="adm-page estudiantes-page">
+        <div class="adm-head">
+            <span class="adm-tag">SEGUIMIENTO ESTUDIANTIL</span>
+            <h1>Perfiles de estudiantes</h1>
+            <p>Administra perfiles, registra controles físicos y consulta reportes nutricionales semanales.</p>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(mensaje))
+        {
+            <div class="adm-msg @(esError ? "error" : "ok")">@mensaje</div>
+        }
+
+        <div class="adm-stats no-print">
+            <div class="adm-stat"><span>ESTUDIANTES</span><strong>@estudiantes.Count</strong></div>
+            <div class="adm-stat"><span>CON HISTORIAL</span><strong>@estudiantes.Count(e => e.Historial.Count > 0)</strong></div>
+            <div class="adm-stat"><span>OBJETIVOS ACTIVOS</span><strong>@estudiantes.Select(e => e.Objetivo).Distinct().Count()</strong></div>
+        </div>
+
+        <div class="adm-card no-print">
+            <h2>Registrar estudiante</h2>
+            <EditForm Model="registro" OnValidSubmit="Registrar" FormName="registro-estudiante">
+                <DataAnnotationsValidator />
+                <div class="adm-form">
+                    <div class="adm-field">
+                        <label>Nombres</label>
+                        <InputText @bind-Value="registro.Nombres" />
+                        <ValidationMessage For="() => registro.Nombres" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Apellidos</label>
+                        <InputText @bind-Value="registro.Apellidos" />
+                        <ValidationMessage For="() => registro.Apellidos" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Correo</label>
+                        <InputText type="email" @bind-Value="registro.Correo" />
+                        <ValidationMessage For="() => registro.Correo" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Contraseña inicial</label>
+                        <InputText type="password" @bind-Value="registro.Password" />
+                        <ValidationMessage For="() => registro.Password" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Fecha de nacimiento</label>
+                        <InputDate @bind-Value="registro.FechaNacimiento" />
+                        <ValidationMessage For="() => registro.FechaNacimiento" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Objetivo nutricional</label>
+                        <InputSelect @bind-Value="registro.Objetivo">
+                            <option value="">Selecciona un objetivo</option>
+                            @foreach (var objetivo in CalculosNutricionales.Objetivos)
+                            {
+                                <option value="@objetivo">@objetivo</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="() => registro.Objetivo" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Peso inicial (kg)</label>
+                        <InputNumber @bind-Value="registro.Peso" />
+                        <ValidationMessage For="() => registro.Peso" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Altura (m o cm)</label>
+                        <InputNumber @bind-Value="registro.Altura" />
+                        <ValidationMessage For="() => registro.Altura" />
+                    </div>
+                </div>
+                <div class="adm-actions">
+                    <button class="adm-btn adm-btn-primary" type="submit" disabled="@guardando">Registrar perfil</button>
+                </div>
+            </EditForm>
+        </div>
+
+        <div class="adm-split two estudiantes-layout">
+            <div class="adm-card no-print">
+                <div class="adm-toolbar">
+                    <h2 style="margin:0">Estudiantes</h2>
+                    <input class="adm-search" placeholder="Buscar estudiante..." @bind="filtro" @bind:event="oninput" />
+                </div>
+                @if (cargando)
+                {
+                    <div class="adm-empty">Cargando...</div>
+                }
+                else if (!estudiantes.Any())
+                {
+                    <div class="adm-empty">No hay perfiles registrados.</div>
+                }
+                else if (!Filtrados.Any())
+                {
+                    <div class="adm-empty">No se encontraron estudiantes que coincidan con la búsqueda.</div>
+                }
+                else
+                {
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                                <tr><th>ESTUDIANTE</th><th>OBJETIVO</th><th class="adm-num">ÚLTIMO PESO</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var estudiante in Filtrados)
+                                {
+                                    var ultimo = estudiante.Historial.LastOrDefault();
+                                    <tr class="@(seleccionado?.Id == estudiante.Id ? "adm-row-sel" : "")">
+                                        <td><strong>@estudiante.Nombre</strong><br /><span class="estudiante-correo">@estudiante.Correo</span></td>
+                                        <td>@estudiante.Objetivo</td>
+                                        <td class="adm-num">@(ultimo is null ? "—" : $"{ultimo.Peso:0.0} kg")</td>
+                                        <td><button class="adm-btn adm-btn-sm" @onclick="() => Seleccionar(estudiante.Id)">Ver</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+
+            <div class="adm-card estudiante-seguimiento">
+                @if (seleccionado is null)
+                {
+                    <h2>Seguimiento</h2>
+                    <div class="adm-empty">Selecciona un estudiante para ver su perfil y reporte.</div>
+                }
+                else
+                {
+                    var ultimo = seleccionado.Historial.LastOrDefault();
+                    <h2>@seleccionado.Nombre</h2>
+                    <p class="estudiante-correo">@seleccionado.Correo · Nacimiento: @seleccionado.FechaNacimiento.ToString("dd/MM/yyyy")</p>
+                    <div class="estudiante-resumen">
+                        <div><span>OBJETIVO</span><strong>@seleccionado.Objetivo</strong></div>
+                        <div><span>ÚLTIMO IMC</span><strong>@(ultimo is null ? "—" : ultimo.Imc.ToString("0.0"))</strong></div>
+                        <div><span>CONTROLES</span><strong>@seleccionado.Historial.Count</strong></div>
+                    </div>
+                    <div class="adm-actions no-print">
+                        <button class="adm-btn" type="button" @onclick="ImprimirSeguimiento">
+                            Imprimir seguimiento
+                        </button>
+                        <button class="adm-btn" type="button" @onclick="AbrirHistorial">
+                            Ver historial de hábitos y alimentación
+                        </button>
+                    </div>
+
+                    <div class="no-print">
+                        <h3>Registrar control de hoy</h3>
+                        <EditForm Model="control" OnValidSubmit="ActualizarControl" FormName="control-estudiante">
+                            <DataAnnotationsValidator />
+                            <div class="adm-form">
+                                <div class="adm-field">
+                                    <label>Peso (kg)</label>
+                                    <InputNumber @bind-Value="control.Peso" />
+                                    <ValidationMessage For="() => control.Peso" />
+                                </div>
+                                <div class="adm-field">
+                                    <label>Objetivo</label>
+                                    <InputSelect @bind-Value="control.Objetivo">
+                                        @foreach (var objetivo in CalculosNutricionales.Objetivos)
+                                        {
+                                            <option value="@objetivo">@objetivo</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                            </div>
+                            @if (confirmarCambio)
+                            {
+                                <label class="estudiante-confirmacion">
+                                    <InputCheckbox @bind-Value="control.ConfirmarCambioGrande" />
+                                    Confirmo que el cambio de peso es correcto.
+                                </label>
+                            }
+                            <div class="adm-actions">
+                                <button class="adm-btn adm-btn-primary" type="submit" disabled="@guardando">Guardar control</button>
+                            </div>
+                        </EditForm>
+                    </div>
+
+                    <h3>Reporte semanal</h3>
+                    @if (reporte is null || reporte.Semanas.Count == 0)
+                    {
+                        <div class="adm-empty">Aún no hay controles para el reporte.</div>
+                    }
+                    else
+                    {
+                        <div class="adm-table-wrap">
+                            <table class="adm-table">
+                                <thead>
+                                    <tr><th>SEMANA</th><th class="adm-num">CONTROLES</th><th class="adm-num">PROMEDIO</th><th class="adm-num">PESO FINAL</th><th class="adm-num">IMC</th><th class="adm-num">CAMBIO</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var semana in reporte.Semanas)
+                                    {
+                                        <tr>
+                                            <td>@semana.Inicio.ToString("dd/MM")–@semana.Fin.ToString("dd/MM/yyyy")</td>
+                                            <td class="adm-num">@semana.Controles</td>
+                                            <td class="adm-num">@semana.PesoPromedio.ToString("0.0") kg</td>
+                                            <td class="adm-num">@semana.PesoFinal.ToString("0.0") kg</td>
+                                            <td class="adm-num">@semana.ImcFinal.ToString("0.0")</td>
+                                            <td class="adm-num">@(semana.Variacion is null ? "—" : $"{semana.Variacion:+0.0;-0.0;0.0} kg")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    <h3>Evolución física</h3>
+                    <div class="adm-actions no-print" role="group" aria-label="Métrica del gráfico">
+                        <button class="adm-btn @(metricaGrafica == "peso" ? "adm-btn-primary" : "")" @onclick='() => metricaGrafica = "peso"'>Peso</button>
+                        <button class="adm-btn @(metricaGrafica == "imc" ? "adm-btn-primary" : "")" @onclick='() => metricaGrafica = "imc"'>IMC</button>
+                    </div>
+                    <StudentTrendChart Controles="seleccionado.Historial" Metrica="metricaGrafica" />
+
+                    <h3>Historial de controles</h3>
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead><tr><th>FECHA</th><th class="adm-num">PESO</th><th class="adm-num">ALTURA</th><th class="adm-num">IMC</th></tr></thead>
+                            <tbody>
+                                @foreach (var item in seleccionado.Historial.OrderByDescending(c => c.Fecha))
+                                {
+                                    <tr><td>@item.Fecha.ToString("dd/MM/yyyy")</td><td class="adm-num">@item.Peso.ToString("0.0") kg</td><td class="adm-num">@item.Altura.ToString("0.00") m</td><td class="adm-num">@item.Imc.ToString("0.0")</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")]
+    public int? EstudianteIdQuery { get; set; }
+
+    private readonly RegistroEstudianteDTO registro = new();
+    private ActualizarControlDTO control = new();
+    private List<EstudianteDTO> estudiantes = new();
+    private EstudianteDTO? seleccionado;
+    private ReporteSemanalDTO? reporte;
+    private string filtro = "";
+    private string mensaje = "";
+    private bool esError;
+    private bool cargando = true;
+    private bool guardando;
+    private bool confirmarCambio;
+    private string metricaGrafica = "peso";
+
+    private bool PuedeGestionar =>
+        Sesion.TieneRol("Administrador", "Docente", "Nutricionista");
+
+    private IEnumerable<EstudianteDTO> Filtrados
+    {
+        get
+        {
+            var criterio = NormalizarBusqueda(filtro);
+            return estudiantes.Where(e =>
+                string.IsNullOrEmpty(criterio) ||
+                NormalizarBusqueda(e.Nombre).Contains(criterio, StringComparison.OrdinalIgnoreCase) ||
+                NormalizarBusqueda(e.Correo).Contains(criterio, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private static string NormalizarBusqueda(string texto) =>
+        string.Concat(texto.Where(caracter => !char.IsWhiteSpace(caracter)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!PuedeGestionar)
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        estudiantes = await Perfiles.ListarAsync();
+        cargando = false;
+        var id = seleccionado?.Id ?? EstudianteIdQuery;
+        if (id is int estudianteId)
+        {
+            await Seleccionar(estudianteId);
+        }
+    }
+
+    private async Task Seleccionar(int id)
+    {
+        seleccionado = await Perfiles.ObtenerAsync(id);
+        reporte = seleccionado is null ? null : await Perfiles.ObtenerReporteSemanalAsync(id);
+        if (seleccionado is not null)
+        {
+            control = new ActualizarControlDTO
+            {
+                Peso = seleccionado.Historial.LastOrDefault()?.Peso ?? 0,
+                Objetivo = seleccionado.Objetivo
+            };
+        }
+        confirmarCambio = false;
+    }
+
+    private void AbrirHistorial()
+    {
+        if (seleccionado is not null)
+        {
+            Navigation.NavigateTo($"/historial?usuarioId={seleccionado.UsuarioId}");
+        }
+    }
+
+    private async Task ImprimirSeguimiento()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+    private async Task Registrar()
+    {
+        if (guardando) return;
+        guardando = true;
+        try
+        {
+            var (resultado, estudiante) = await Perfiles.RegistrarAsync(registro);
+            Avisar(resultado.Mensaje, !resultado.Exito);
+            if (resultado.Exito && estudiante is not null)
+            {
+                LimpiarRegistro();
+                await Cargar();
+                await Seleccionar(estudiante.Id);
+            }
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task ActualizarControl()
+    {
+        if (guardando || seleccionado is null) return;
+        guardando = true;
+        try
+        {
+            var resultado = await Perfiles.ActualizarControlAsync(seleccionado.Id, control);
+            Avisar(resultado.Mensaje, !resultado.Exito);
+            confirmarCambio = resultado.RequiereConfirmacion;
+            if (resultado.Exito)
+            {
+                await Cargar();
+            }
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private void LimpiarRegistro()
+    {
+        registro.Nombres = "";
+        registro.Apellidos = "";
+        registro.Correo = "";
+        registro.Password = "";
+        registro.FechaNacimiento = null;
+        registro.Objetivo = "";
+        registro.Peso = 0;
+        registro.Altura = 0;
+    }
+
+    private void Avisar(string texto, bool error)
+    {
+        mensaje = texto;
+        esError = error;
+    }
+}

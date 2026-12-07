@@ -1,0 +1,147 @@
+@page "/panel-estudiantes"
+
+@using SmartNutriTracker.Api
+@using SmartNutriTracker.Servicios
+@inject PerfilEstudianteServicio Perfiles
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
+
+<PageTitle>Panel estudiantil | SmartNutriTracker</PageTitle>
+
+@if (!PuedeConsultar)
+{
+    <div class="adm-page">
+        <div class="adm-msg error">Inicia sesión con un rol autorizado para consultar el panel estudiantil.</div>
+    </div>
+}
+else if (cargando)
+{
+    <div class="adm-page"><div class="adm-card adm-empty">Cargando indicadores...</div></div>
+}
+else
+{
+    <div class="adm-page panel-estudiantes-page">
+        <div class="adm-head">
+            <span class="adm-tag">SEGUIMIENTO ESTUDIANTIL</span>
+            <h1>Panel de estudiantes</h1>
+            <p>Resumen de perfiles, objetivos y últimos controles registrados.</p>
+        </div>
+
+        <div class="adm-stats">
+            <div class="adm-stat"><span>ESTUDIANTES</span><strong>@estudiantes.Count</strong></div>
+            <div class="adm-stat"><span>CON CONTROLES</span><strong>@ConControl</strong></div>
+            <div class="adm-stat"><span>IMC PROMEDIO*</span><strong>@(ImcPromedio is double promedio ? promedio.ToString("0.0") : "—")</strong></div>
+        </div>
+
+        <div class="panel-estudiantes-grid">
+            <section class="adm-card">
+                <h2>Objetivos registrados</h2>
+                @if (estudiantes.Count == 0)
+                {
+                    <div class="adm-empty">No hay perfiles registrados.</div>
+                }
+                else
+                {
+                    <div class="panel-resumen-lista">
+                        @foreach (var objetivo in CalculosNutricionales.Objetivos)
+                        {
+                            var cantidad = estudiantes.Count(estudiante =>
+                                string.Equals(estudiante.Objetivo, objetivo, StringComparison.OrdinalIgnoreCase));
+                            <div class="panel-resumen-fila">
+                                <span>@objetivo</span>
+                                <strong>@cantidad</strong>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="adm-card">
+                <h2>Distribución de IMC registrado*</h2>
+                @if (!UltimosControles.Any())
+                {
+                    <div class="adm-empty">Aún no hay controles para resumir.</div>
+                }
+                else
+                {
+                    <div class="panel-resumen-lista">
+                        <div class="panel-resumen-fila"><span>Menor que 18.5</span><strong>@ImcBajo</strong></div>
+                        <div class="panel-resumen-fila"><span>18.5 a menos de 25</span><strong>@ImcReferencia</strong></div>
+                        <div class="panel-resumen-fila"><span>25 o más</span><strong>@ImcAlto</strong></div>
+                    </div>
+                }
+                <p class="panel-nota">* Rangos descriptivos generales, no son diagnóstico. En menores de edad, el IMC se interpreta con percentiles por edad y sexo; consulta al personal de salud.</p>
+            </section>
+        </div>
+
+        <section class="adm-card">
+            <h2>Últimos controles</h2>
+            @if (!ControlesRecientes.Any())
+            {
+                <div class="adm-empty">No hay controles registrados todavía.</div>
+            }
+            else
+            {
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead><tr><th>ESTUDIANTE</th><th>FECHA</th><th class="adm-num">PESO</th><th class="adm-num">IMC</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in ControlesRecientes)
+                            {
+                                <tr>
+                                    <td>@item.Nombre</td>
+                                    <td>@item.Control.Fecha.ToString("dd/MM/yyyy")</td>
+                                    <td class="adm-num">@item.Control.Peso.ToString("0.0") kg</td>
+                                    <td class="adm-num">@item.Control.Imc.ToString("0.0")</td>
+                                    <td><NavLink class="adm-btn adm-btn-sm" href="@($"/estudiantes?id={item.EstudianteId}")">Ver perfil</NavLink></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private List<EstudianteDTO> estudiantes = new();
+    private bool cargando = true;
+
+    private bool PuedeConsultar => Sesion.TieneRol("Administrador", "Docente", "Nutricionista");
+    private IEnumerable<ControlReciente> ControlesRecientes => estudiantes
+        .SelectMany(estudiante => estudiante.Historial
+            .Select(control => new ControlReciente(estudiante.Id, estudiante.Nombre, control)))
+        .OrderByDescending(item => item.Control.Fecha)
+        .Take(10);
+    private IEnumerable<ControlDTO> UltimosControles => estudiantes
+        .Select(estudiante => estudiante.Historial.OrderByDescending(control => control.Fecha).FirstOrDefault())
+        .Where(control => control is not null)
+        .Select(control => control!);
+    private int ConControl => estudiantes.Count(estudiante => estudiante.Historial.Count > 0);
+    private double? ImcPromedio
+    {
+        get
+        {
+            var valores = UltimosControles.Select(control => control.Imc).Where(imc => imc > 0).ToList();
+            return valores.Count == 0 ? null : valores.Average();
+        }
+    }
+    private int ImcBajo => UltimosControles.Count(control => control.Imc > 0 && control.Imc < 18.5);
+    private int ImcReferencia => UltimosControles.Count(control => control.Imc >= 18.5 && control.Imc < 25);
+    private int ImcAlto => UltimosControles.Count(control => control.Imc >= 25);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!PuedeConsultar)
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
+        estudiantes = await Perfiles.ListarAsync();
+        cargando = false;
+    }
+
+    private sealed record ControlReciente(int EstudianteId, string Nombre, ControlDTO Control);
+}

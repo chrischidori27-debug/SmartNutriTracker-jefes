@@ -84,6 +84,21 @@
     transition: background 0.2s ease, color 0.2s ease;
 }
 
+.nav-button {
+    width: 100%;
+    background: transparent;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 0;
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+}
+
+.nav-session {
+    cursor: default;
+}
+
     .nav-link:hover {
         background: #171717;
         color: #ffffff;

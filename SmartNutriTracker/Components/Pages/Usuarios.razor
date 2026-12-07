@@ -1,11 +1,12 @@
 @page "/usuarios"
-@rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
 @using SmartNutriTracker.Modelos
 @using SmartNutriTracker.Servicios
 @inject IDbContextFactory<SmartNutriTrackerContext> DbFactory
 @inject AuditoriaServicio Auditoria
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
 
 <PageTitle>Usuarios | SmartNutriTracker</PageTitle>
 
@@ -101,6 +102,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Sesion.TieneRol("Administrador"))
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
         await Cargar();
     }
 

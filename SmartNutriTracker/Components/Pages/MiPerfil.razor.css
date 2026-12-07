@@ -1,0 +1,59 @@
+.mi-perfil-page {
+    display: grid;
+    gap: 16px;
+}
+
+.mi-perfil-correo,
+.mi-perfil-grafica-cabecera p,
+.mi-perfil-nota {
+    color: var(--color-apagado);
+    font-size: 13px;
+}
+
+.mi-perfil-page .estudiante-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin: 18px 0;
+}
+
+.mi-perfil-page .estudiante-resumen > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+}
+
+.mi-perfil-page .estudiante-resumen span {
+    color: var(--color-apagado);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.mi-perfil-page .estudiante-resumen strong {
+    font-size: 13px;
+}
+
+.mi-perfil-grafica-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.mi-perfil-grafica-cabecera h2,
+.mi-perfil-grafica-cabecera p {
+    margin-top: 0;
+}
+
+.mi-perfil-nota {
+    margin: 12px 0 0;
+}
+
+@media (max-width: 560px) {
+    .mi-perfil-grafica-cabecera {
+        flex-direction: column;
+    }
+}

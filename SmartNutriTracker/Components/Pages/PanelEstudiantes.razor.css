@@ -1,0 +1,40 @@
+.panel-estudiantes-page {
+    display: grid;
+    gap: 16px;
+}
+
+.panel-estudiantes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.panel-resumen-lista {
+    display: grid;
+    gap: 4px;
+}
+
+.panel-resumen-fila {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-borde);
+}
+
+.panel-resumen-fila:last-child {
+    border-bottom: 0;
+}
+
+.panel-nota {
+    color: var(--color-apagado);
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 12px 0 0;
+}
+
+@media (max-width: 760px) {
+    .panel-estudiantes-grid {
+        grid-template-columns: 1fr;
+    }
+}

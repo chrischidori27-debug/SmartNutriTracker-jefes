@@ -1,0 +1,45 @@
+.student-trend-svg {
+    display: block;
+    width: 100%;
+    min-width: 360px;
+    max-height: 300px;
+    overflow: visible;
+}
+
+.trend-axis {
+    stroke: var(--color-borde);
+    stroke-width: 1;
+}
+
+.trend-line {
+    fill: none;
+    stroke: #2a9d74;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+}
+
+.trend-point {
+    fill: #2a9d74;
+    stroke: var(--color-borde);
+    stroke-width: 2;
+}
+
+.trend-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--color-apagado);
+    font-size: 11px;
+}
+
+.trend-empty {
+    color: var(--color-apagado);
+    margin: 14px 0 0;
+}
+
+@media (max-width: 480px) {
+    .student-trend-svg {
+        min-width: 300px;
+    }
+}

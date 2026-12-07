@@ -1,7 +1,7 @@
-﻿@rendermode InteractiveServer
 @implements IDisposable
 @using SmartNutriTracker.Servicios
 @inject ContadorNotificacionesServicio Contador
+@inject SesionServicio Sesion
 @inject NavigationManager Navigation
 
 <div class="sidebar-container">
@@ -36,36 +36,57 @@
                 </NavLink>
             </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link" href="login">
-                    <span class="menu-icon">↪</span>
-                    <span>Iniciar sesión</span>
-                </NavLink>
-            </div>
+            @if (!Sesion.Autenticado)
+            {
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="login">
+                        <span class="menu-icon">↪</span>
+                        <span>Iniciar sesión</span>
+                    </NavLink>
+                </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link" href="registro">
-                    <span class="menu-icon">＋</span>
-                    <span>Registrarse</span>
-                </NavLink>
-            </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="registro">
+                        <span class="menu-icon">＋</span>
+                        <span>Registrarse</span>
+                    </NavLink>
+                </div>
+            }
+            else
+            {
+                <div class="nav-item">
+                    <div class="nav-link nav-session">
+                        <span class="menu-icon">●</span>
+                        <span>@Sesion.Nombre · @Sesion.Rol</span>
+                    </div>
+                </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link" href="notificaciones">
-                    <span class="menu-icon">◷</span>
-                    <span>Notificaciones</span>
-                    @if (Contador.NoLeidas > 0)
-                    {
-                        <span class="nav-badge" title="@Contador.NoLeidas notificación(es) sin leer">@Contador.NoLeidas</span>
-                    }
-                </NavLink>
-            </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="notificaciones">
+                        <span class="menu-icon">◷</span>
+                        <span>Notificaciones</span>
+                        @if (Contador.NoLeidas > 0)
+                        {
+                            <span class="nav-badge" title="@Contador.NoLeidas notificación(es) sin leer">@Contador.NoLeidas</span>
+                        }
+                    </NavLink>
+                </div>
+
+                <div class="nav-item">
+                    <button class="nav-link nav-button" @onclick="CerrarSesion">
+                        <span class="menu-icon">↩</span>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </div>
+            }
 
         </nav>
 
     </div>
 
     <!-- GESTIÓN DEL SISTEMA -->
+    @if (Sesion.TieneRol("Administrador"))
+    {
     <div class="menu-section">
 
         <span class="menu-title">GESTIÓN DEL SISTEMA</span>
@@ -96,8 +117,10 @@
         </nav>
 
     </div>
+    }
 
-    <!-- GESTIÓN NUTRICIONAL -->
+    @if (Sesion.TieneRol("Administrador", "Nutricionista"))
+    {
     <div class="menu-section">
 
         <span class="menu-title">GESTIÓN NUTRICIONAL</span>
@@ -118,6 +141,46 @@
                 </NavLink>
             </div>
 
+        </nav>
+
+    </div>
+    }
+
+    @if (Sesion.TieneRol("Administrador", "Docente", "Nutricionista"))
+    {
+    <div class="menu-section">
+
+        <span class="menu-title">SEGUIMIENTO ESTUDIANTIL</span>
+
+        <nav class="nav flex-column">
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="panel-estudiantes">
+                    <span class="menu-icon">▦</span>
+                    <span>Panel de estudiantes</span>
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="estudiantes">
+                    <span class="menu-icon">♧</span>
+                    <span>Estudiantes y reportes</span>
+                </NavLink>
+            </div>
+
+        </nav>
+
+    </div>
+    }
+
+    @if (Sesion.TieneRol("Administrador", "Nutricionista", "Estudiante"))
+    {
+    <div class="menu-section">
+
+        <span class="menu-title">RECOMENDACIONES</span>
+
+        <nav class="nav flex-column">
+
             <div class="nav-item">
                 <NavLink class="nav-link" href="recomendaciones">
                     <span class="menu-icon">★</span>
@@ -128,6 +191,48 @@
         </nav>
 
     </div>
+    }
+
+    @if (Sesion.TieneRol("Estudiante"))
+    {
+    <div class="menu-section">
+
+        <span class="menu-title">MI SEGUIMIENTO</span>
+
+        <nav class="nav flex-column">
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="mi-perfil">
+                    <span class="menu-icon">♙</span>
+                    <span>Mi perfil</span>
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="consumo">
+                    <span class="menu-icon">◍</span>
+                    <span>Consumo de alimentos</span>
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="habitos">
+                    <span class="menu-icon">◐</span>
+                    <span>Hábitos diarios</span>
+                </NavLink>
+            </div>
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="historial">
+                    <span class="menu-icon">◑</span>
+                    <span>Historial de hábitos</span>
+                </NavLink>
+            </div>
+
+        </nav>
+
+    </div>
+    }
 
     <!-- PIE DE LA BARRA -->
     <div class="sidebar-footer">
@@ -152,6 +257,12 @@
     }
 
     private void AlCambiarContador() => InvokeAsync(StateHasChanged);
+
+    private void CerrarSesion()
+    {
+        Sesion.Cerrar();
+        Navigation.NavigateTo("/login");
+    }
 
     private async void AlNavegar(
         object? sender,

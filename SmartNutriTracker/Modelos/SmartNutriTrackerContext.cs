@@ -21,9 +21,13 @@ public partial class SmartNutriTrackerContext : DbContext
 
     public virtual DbSet<Notificacion> Notificaciones { get; set; }
 
+    public virtual DbSet<PerfilEstudiante> PerfilesEstudiante { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<Usuario> Usuarios { get; set; }
+
+    public virtual DbSet<HistorialFisico> HistorialesFisicos { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

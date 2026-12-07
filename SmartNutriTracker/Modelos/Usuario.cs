@@ -36,4 +36,6 @@ public partial class Usuario
     [ForeignKey("RolId")]
     [InverseProperty("Usuarios")]
     public virtual Role Rol { get; set; } = null!;
+
+    public virtual PerfilEstudiante? PerfilEstudiante { get; set; }
 }

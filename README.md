@@ -30,7 +30,7 @@
 <a href="https://www.microsoft.com/sql-server">
   <img src="https://img.shields.io/badge/SQL_Server-Database-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white">
 </a>
-<a href="https://github.com/chrischidori27-debug/SmartNutriTracker">
+<a href="https://github.com/chrischidori27-debug/SmartNutriTracker-jefes">
   <img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white">
 </a>
 
@@ -46,6 +46,62 @@ Su propósito es ofrecer herramientas que permitan organizar información relaci
 
 El sistema está orientado a la comunidad educativa y contempla diferentes perfiles de acceso, como estudiantes, docentes, nutricionistas y administradores.
 
+## Contexto para continuar el proyecto en otra computadora
+
+Este README resume el estado funcional y las decisiones de integración para que otra persona o una nueva conversación de Copilot pueda continuar el trabajo sin depender del contexto de esta computadora.
+
+- **Repositorio:** [chrischidori27-debug/SmartNutriTracker-jefes](https://github.com/chrischidori27-debug/SmartNutriTracker-jefes).
+- **Rama de entrega:** `main`.
+- **Solución:** `SmartNutriTracker.slnx`; el proyecto web está en `SmartNutriTracker/SmartNutriTracker.csproj`.
+- **Arquitectura actual:** aplicación web Blazor Web App con renderizado interactivo en servidor, .NET 10, Entity Framework Core y SQL Server.
+- **Integración de grupos:** las funciones de autenticación y alimentos, Equipo 2 (perfiles y seguimiento), Equipo 4 (consumos y hábitos), Equipo 5 (recomendaciones) y Equipo 6 (alertas, notificaciones y logs) están adaptadas en esta misma aplicación. No se agregó como segundo sistema la solución API/WASM independiente de la rama final del Equipo 2.
+- **Datos:** la base LocalDB y sus registros de prueba viven en la computadora donde se creó la base; GitHub contiene el código, no copia esa base ni sincroniza los datos locales.
+
+### Módulos integrados y ubicación del código
+
+Las rutas de esta tabla son relativas a la carpeta `SmartNutriTracker/`.
+
+| Área | Funciones integradas | Código principal |
+|---|---|---|
+| Equipo 1: cuentas y seguridad | Registro e inicio de sesión, contraseñas con hash, roles, administración de usuarios y auditoría. El menú y las páginas filtran por rol. | `Servicios/UsuarioServicio.cs`, `Servicios/SesionServicio.cs`, `Components/Pages/Login.razor`, `Components/Pages/Registro.razor`, `Components/Pages/Usuarios.razor`, `Components/Pages/Seguridad.razor` |
+| Equipo 2: perfiles y seguimiento | Alta de perfil, controles físicos, objetivo, reporte semanal, gráfica de peso/IMC, impresión, panel para personal y página de perfil propio para estudiantes. La actualización propia se resuelve por el ID de usuario de la sesión, no por un ID de perfil enviado desde la página. | `Servicios/PerfilEstudianteServicio.cs`, `Api/PerfilDtos.cs`, `Components/Pages/Estudiantes.razor`, `Components/Pages/MiPerfil.razor`, `Components/Pages/PanelEstudiantes.razor`, `Components/Shared/StudentTrendChart.razor` |
+| Equipo 3: alimentos y menús | Administración de alimentos e información nutricional; creación y consulta de menús diarios con sus alimentos y resumen nutricional. | `Components/Pages/Alimentos.razor`, `Components/Pages/Menus.razor`, `Servicios/NutricionServicio.cs` |
+| Equipo 4: consumos y hábitos | Registro diario de consumos y hábitos, validación de registros, historial propio o de estudiantes seleccionados por personal, detalle de alimentos e impresión. | `Components/Pages/ConsumoAlimentos.razor`, `Components/Pages/HabitosDiarios.razor`, `Components/Pages/HistorialHabitos.razor`, `Servicios/ConsumoServicio.cs`, `Servicios/HabitoServicio.cs` |
+| Equipo 5: recomendaciones | Recomendaciones de menús según perfil, objetivo y cálculos nutricionales, con resumen de comidas y nutrientes. | `Components/Pages/Recomendaciones.razor`, `Servicios/RecomendacionServicio.cs`, `Servicios/CalculosNutricionales.cs` |
+| Equipo 6: alertas y notificaciones | Bandeja por usuario, recordatorios, alertas, contador de no leídas, auditoría, logs globales y documentación OpenAPI/Swagger. | `Components/Pages/Notificaciones.razor`, `Servicios/NotificacionServicio.cs`, `Servicios/AlertaServicio.cs`, `Logging/`, `Middleware/`, `Api/NotificacionesEndpoints.cs` |
+
+### Decisiones y límites que deben conservarse
+
+- Los cambios de grupos se adaptan a las entidades, servicios, navegación y estilos de la aplicación Blazor existente; no se deben copiar soluciones paralelas completas ni reemplazar la aplicación.
+- No borrar ni recrear la base de datos para integrar cambios. La aplicación crea la estructura inicial y aplica las adiciones previstas; los datos de LocalDB son locales y deben conservarse al desarrollar.
+- La sesión se mantiene en el circuito interactivo de Blazor. Actualmente no es una autenticación persistente: al recargar la página o reiniciar la aplicación puede ser necesario iniciar sesión otra vez.
+- JWT y la autorización de endpoints de API todavía están pendientes. Los permisos actuales en el menú y las páginas no deben confundirse con protección JWT de la API.
+- El panel presenta rangos generales de IMC únicamente como referencia visual. Para menores de edad, la interpretación clínica requiere percentiles por edad y sexo; no presentar el valor del panel como diagnóstico.
+- No guardar contraseñas, tokens, cadenas de conexión con credenciales, bases de datos locales ni ejecutables publicados en Git. Configurar credenciales y cadenas privadas en la computadora de desarrollo.
+
+### Preparar otra computadora
+
+1. Instalar el SDK de .NET 10 y, si se usará la configuración local predeterminada, SQL Server LocalDB.
+2. Clonar la rama principal:
+
+   ```bash
+   git clone --branch main https://github.com/chrischidori27-debug/SmartNutriTracker-jefes.git
+   cd SmartNutriTracker-jefes
+   ```
+
+3. Revisar `SmartNutriTracker/appsettings.json`. La cadena predeterminada usa `(localdb)\MSSQLLocalDB`; LocalDB es específica de Windows. En otro sistema operativo, configurar una instancia SQL Server compatible y accesible desde esa computadora. No copiar la base física de otra persona ni añadir credenciales privadas al repositorio.
+4. Restaurar, compilar y ejecutar desde la raíz:
+
+   ```bash
+   dotnet restore SmartNutriTracker.slnx
+   dotnet build SmartNutriTracker.slnx
+   dotnet run --project SmartNutriTracker/SmartNutriTracker.csproj
+   ```
+
+5. Abrir la dirección local que indique `dotnet run`. Para probar las funciones de cada rol, usar una base de desarrollo con usuarios de prueba propios; las cuentas y datos de LocalDB de otra computadora no se descargan con el repositorio.
+
+La compilación de la solución es la validación automatizada disponible actualmente. No hay un proyecto de pruebas automatizadas incluido en la solución; al agregar uno, actualizar esta sección con sus comandos.
+
 ## 🎯 Objetivos
 
 - Promover hábitos de alimentación saludable.
@@ -53,12 +109,12 @@ El sistema está orientado a la comunidad educativa y contempla diferentes perfi
 - Organizar alimentos y menús diarios.
 - Gestionar usuarios mediante roles y permisos.
 - Ofrecer una interfaz intuitiva, moderna y accesible.
-- 
+
 ## 📖 Historias de usuario que aborda el proyecto
 
 SmartNutriTracker se desarrolla a partir de un conjunto de historias de usuario que representan las necesidades principales de la comunidad educativa. Estas historias permiten organizar el desarrollo del sistema y establecer las funcionalidades que se buscan implementar.
 
-El proyecto contempla dos áreas principales de trabajo: **Autenticación y Seguridad** y **Gestión de Alimentos**.
+El proyecto reúne seis áreas de trabajo: autenticación y seguridad, perfiles estudiantiles, alimentos y menús, hábitos diarios, recomendaciones nutricionales y notificaciones/documentación.
 
 ### Equipo 1: Autenticación y Seguridad
 
@@ -72,6 +128,18 @@ Esta área se enfoca en proteger el acceso a la plataforma, administrar los perf
 | HU-04 | Gestión de roles y permisos | Mediante los roles Administrador, Docente, Estudiante y Nutricionista, que permiten diferenciar las responsabilidades de cada perfil. |
 | HU-05 | Registro de auditoría | Mediante la tabla `LogsAuditoria`, diseñada para almacenar eventos y operaciones realizadas dentro del sistema. |
 
+### Equipo 2: Perfiles y seguimiento estudiantil
+
+| Código | Historia de usuario | ¿Cómo la aborda SmartNutriTracker? |
+|---|---|---|
+| HU-08 | Registrar perfil de estudiante | Crea el usuario estudiante junto con su perfil, objetivo nutricional y control físico inicial. |
+| HU-09 | Consultar perfil | Presenta los datos y el historial de controles del estudiante. |
+| HU-10 | Actualizar seguimiento físico | Registra controles de peso y objetivo desde el personal autorizado o desde el perfil propio del estudiante; solicita confirmación ante cambios grandes. |
+| HU-11 | Reporte nutricional semanal | Resume controles, peso promedio, peso final, IMC y variación por semana; incluye gráfica de tendencia y permite imprimir o guardar como PDF desde el navegador. |
+| Panel de seguimiento | Resumen operativo | El personal autorizado consulta objetivos, controles recientes y una distribución informativa del IMC registrado. |
+
+> La distribución de IMC del panel usa rangos generales solo como referencia visual. En menores de edad, la interpretación requiere percentiles por edad y sexo y no debe tomarse como diagnóstico.
+
 ### Equipo 3: Gestión de Alimentos
 
 Esta área busca facilitar la administración de información nutricional y la organización de menús diarios para la comunidad educativa.
@@ -82,6 +150,17 @@ Esta área busca facilitar la administración de información nutricional y la o
 | HU-15 | Editar y eliminar alimentos | Mediante operaciones de actualización y eliminación de registros de alimentos almacenados en la base de datos. |
 | HU-16 | Crear menús diarios | Mediante la organización de alimentos en menús asociados a una fecha y a un usuario responsable. |
 | HU-17 | Consultar resumen nutricional | Mediante el cálculo y la presentación de los valores nutricionales de los alimentos incluidos en cada menú. |
+
+### Equipo 4: Hábitos diarios
+
+| Código | Historia de usuario | ¿Cómo la aborda SmartNutriTracker? |
+|---|---|---|
+| HU-19 | Registrar consumo de alimentos | Permite anotar porciones por comida y fecha, con sus valores nutricionales calculados. |
+| HU-20 | Registrar hábitos diarios | Guarda horas de sueño, agua y actividad física por estudiante y día. |
+| HU-21 | Consultar historial de hábitos | Muestra resúmenes comparativos, detalle de alimentos por comida y permite imprimir el historial; el personal autorizado puede consultar el historial del estudiante desde su perfil. |
+| HU-22 | Validar registros diarios | Evita fechas futuras, valores fuera de rango y más de un registro de hábitos por día. |
+
+> La base SQL local de pruebas puede contener perfiles y registros sintéticos para estudiantes de demostración. Son datos de prueba, no información de estudiantes reales; solo existen en la base local donde fueron creados y no se transfieren por Git.
 
 ### Equipo 5: Recomendaciones Inteligentes
 
@@ -114,16 +193,39 @@ Las historias de usuario se encuentran en distintas etapas de desarrollo. La sig
 | Historia | Estado |
 |---|---|
 | HU-01 | Implementada: registro y validación de usuarios. |
-| HU-02 | Parcial: validación de credenciales disponible en el servicio; falta completar la sesión de autenticación. |
+| HU-02 | Parcial: valida credenciales y mantiene la sesión en el circuito interactivo de Blazor; la persistencia tras recargar o reiniciar la aplicación sigue pendiente. |
 | HU-03 | Pendiente: integración de JWT. |
-| HU-04 | Parcial: roles almacenados y validados en el registro; falta completar la autorización por permisos. |
-| HU-05 | Pendiente: tabla preparada, falta implementar el registro de eventos. |
-| HU-14 | Pendiente: módulo de registro de alimentos. |
-| HU-15 | Pendiente: edición y eliminación de alimentos. |
-| HU-16 | Pendiente: creación y administración de menús. |
-| HU-17 | Pendiente: cálculo y presentación del resumen nutricional. |
+| HU-04 | Parcial: el menú y las páginas aplican permisos por rol; el registro público todavía permite elegir roles de personal y la API no tiene autorización JWT. |
+| HU-05 | Parcial: hay auditoría persistida y consulta de eventos, pero no todas las acciones registran de forma consistente al usuario que las ejecutó. |
+| HU-08–HU-11 | Implementadas: perfiles, consulta propia de estudiante, actualización con validación, panel del personal, gráficas de tendencia y reporte semanal imprimible. |
+| HU-14 | Implementada: registro y consulta de alimentos con información nutricional. |
+| HU-15 | Implementada: edición, activación y eliminación segura de alimentos. |
+| HU-16 | Implementada: creación de menús diarios y administración de sus alimentos. |
+| HU-17 | Implementada: resumen nutricional de menús y alimentos. |
+| HU-19–HU-22 | Implementadas: consumo de alimentos, hábitos diarios e historial comparativo con detalle de alimentos, impresión y validación de registros. |
 
 Estas historias constituyen la base funcional del proyecto y orientan su evolución hacia una plataforma integral de gestión nutricional educativa.
+
+### Acceso por rol en la interfaz
+
+- **Estudiante:** perfil y seguimiento propio, consumo, hábitos, historial, recomendaciones y notificaciones.
+- **Docente:** panel y seguimiento de estudiantes, historial de hábitos/alimentación de estudiantes seleccionados y notificaciones.
+- **Nutricionista:** alimentos, menús, panel y seguimiento de estudiantes, recomendaciones y notificaciones.
+- **Administrador:** gestión de usuarios y seguridad, además de las funciones de panel, seguimiento, historial y nutrición.
+
+El menú oculta las opciones de otros perfiles y las páginas protegidas comprueban el rol. La sesión actual vive en el circuito interactivo: cerrar sesión la termina y recargar o reiniciar la aplicación requiere iniciar sesión otra vez. Esto no sustituye la autenticación JWT ni protege todavía los endpoints de la API.
+
+### Rutas principales
+
+| Ruta | Acceso en la interfaz | Función |
+|---|---|---|
+| `/mi-perfil` | Estudiante | Consulta y actualización del propio perfil y sus controles. |
+| `/consumo`, `/habitos`, `/historial` | Estudiante; el historial también permite consulta del personal autorizado | Registro de consumos y hábitos e historial diario. |
+| `/panel-estudiantes`, `/estudiantes` | Administrador, Docente y Nutricionista | Resumen, perfiles, controles y reportes del alumnado. |
+| `/alimentos`, `/menus` | Administrador y Nutricionista | Gestión nutricional y menús diarios. |
+| `/recomendaciones` | Administrador, Nutricionista y Estudiante | Recomendaciones nutricionales. |
+| `/notificaciones` | Usuario con sesión iniciada | Bandeja de alertas, recordatorios y notificaciones. |
+| `/usuarios`, `/seguridad`, `/swagger` | Administrador | Administración, seguridad y documentación de API. |
 
 ## ✨ Funcionalidades del sistema
 
@@ -134,6 +236,9 @@ Estas historias constituyen la base funcional del proyecto y orientan su evoluci
 | Roles de usuario | Diferenciación de perfiles y responsabilidades. |
 | Gestión de alimentos | Módulo destinado a administrar alimentos e información nutricional. |
 | Menús diarios | Módulo destinado a organizar menús nutricionales. |
+| Perfiles y seguimiento | Registro de estudiantes, controles físicos e informes semanales. |
+| Panel estudiantil | Resumen de objetivos y controles; gráficas de evolución de peso e IMC. |
+| Hábitos diarios | Registro de consumo, sueño, hidratación y actividad física; historial comparativo propio o de estudiantes seleccionados por personal autorizado, con opción de impresión. |
 | Auditoría | Base de datos preparada para almacenar registros de eventos. |
 | Notificaciones | Bandeja interna con alertas, recordatorios y resúmenes de recomendaciones. |
 | Alertas nutricionales | Evaluación de los límites diarios de los menús con aviso a los docentes. |
@@ -170,6 +275,8 @@ El proyecto utiliza **SQL Server LocalDB** como motor de base de datos.
 | MenuAlimentos | Relaciona los alimentos con los menús. |
 | LogsAuditoria | Almacena registros de auditoría. |
 | Notificaciones | Alertas, recordatorios, resúmenes de recomendaciones y estado de lectura. |
+| PerfilesEstudiante / HistorialFisico | Perfil estudiantil, objetivo y controles físicos de peso, altura e IMC. |
+| ConsumosAlimentos / HabitosDiarios | Consumos de alimentos y registros diarios de hábitos. |
 
 ### Roles del sistema
 
@@ -194,11 +301,14 @@ El proyecto utiliza **SQL Server LocalDB** como motor de base de datos.
 
 3. Si aparece un aviso de certificado, abre **Options → Additional connection parameters** y agrega `TrustServerCertificate=True`.
 
-> LocalDB trabaja por usuario de Windows: abre SSMS con el mismo usuario con el que se ejecuta la aplicación (`ALUMNO` en este equipo).
+> LocalDB trabaja por usuario de Windows. Abre SSMS con el mismo usuario de Windows que ejecuta la aplicación. La instancia y los archivos de base de datos de una computadora no aparecen automáticamente en otra.
 
-Archivos físicos de la base de datos:
-- `C:\Users\ALUMNO\SmartNutriTracker.mdf`
-- `C:\Users\ALUMNO\SmartNutriTracker_log.ldf`
+Para ver la ubicación real de los archivos de la instancia local, ejecuta:
+
+```sql
+USE SmartNutriTracker;
+SELECT name, physical_name FROM sys.database_files;
+```
 
 Consulta rápida para verificar la conexión:
 
@@ -221,16 +331,17 @@ SELECT * FROM dbo.Usuarios;
 ### 1. Clonar el repositorio
 
 ```bash
-git clone https://github.com/chrischidori27-debug/SmartNutriTracker.git
+git clone --branch main https://github.com/chrischidori27-debug/SmartNutriTracker-jefes.git
+cd SmartNutriTracker-jefes
 ```
 
 ### 2. Abrir el proyecto
 
-Ingresa a la carpeta del proyecto y abre `SmartNutriTracker.csproj` con Visual Studio.
+Desde la raíz del repositorio abre `SmartNutriTracker.slnx` o `SmartNutriTracker/SmartNutriTracker.csproj` con Visual Studio.
 
 ### 3. Configurar la conexión a SQL Server
 
-Abre `appsettings.json` y verifica que la cadena de conexión corresponda a tu instancia de SQL Server LocalDB:
+Abre `SmartNutriTracker/appsettings.json` y verifica que la cadena de conexión corresponda a tu instancia de SQL Server LocalDB:
 
 ```json
 {
@@ -240,27 +351,27 @@ Abre `appsettings.json` y verifica que la cadena de conexión corresponda a tu i
 }
 ```
 
-No hace falta crear la base de datos manualmente: al iniciar, la aplicación ejecuta `EnsureCreatedAsync()` y un `CREATE TABLE` condicional para agregar `Notificaciones` sin borrar datos existentes.
+Al iniciar, la aplicación ejecuta `EnsureCreatedAsync()` y una creación condicional de la tabla `Notificaciones` para instalaciones existentes. `EnsureCreatedAsync()` no es un sistema de migraciones para actualizar automáticamente tablas existentes: revisa los cambios de esquema antes de reutilizar una base antigua y nunca borres la base para “actualizarla” sin respaldo.
 
 ### 4. Restaurar dependencias
 
 ```bash
-dotnet restore
+dotnet restore SmartNutriTracker.slnx
 ```
 
 ### 5. Compilar el proyecto
 
 ```bash
-dotnet build
+dotnet build SmartNutriTracker.slnx
 ```
 
 ### 6. Ejecutar la aplicación
 
 ```bash
-dotnet run
+dotnet run --project SmartNutriTracker/SmartNutriTracker.csproj
 ```
 
-También puedes iniciar el proyecto directamente desde Visual Studio.
+Abre la dirección local que indique `dotnet run`. La cadena de conexión predeterminada usa SQL Server LocalDB de Windows; en otro sistema operativo configura una instancia compatible y accesible. No se debe subir la base de datos local ni credenciales privadas al repositorio.
 
 ## 📁 Estructura del proyecto
 
@@ -279,16 +390,15 @@ SmartNutriTracker/
 │   │   └── ReconnectModal.razor
 │   │
 │   ├── Pages/
-│   │   ├── Home.razor
-│   │   ├── Login.razor
-│   │   ├── Registro.razor
-│   │   ├── Alimentos.razor
-│   │   ├── Menus.razor
-│   │   ├── Imc.razor
-│   │   ├── Recomendaciones.razor
-│   │   ├── Notificaciones.razor        # Bandeja con estilo de Recomendaciones
+│   │   ├── Home.razor / Login.razor / Registro.razor
+│   │   ├── Alimentos.razor / Menus.razor / Imc.razor
+│   │   ├── Recomendaciones.razor / Notificaciones.razor
+│   │   ├── Estudiantes.razor / MiPerfil.razor / PanelEstudiantes.razor
+│   │   ├── ConsumoAlimentos.razor / HabitosDiarios.razor / HistorialHabitos.razor
 │   │   └── Usuarios.razor / Seguridad.razor
 │   │
+│   ├── Shared/
+│   │   └── StudentTrendChart.razor
 │   ├── App.razor
 │   └── Routes.razor
 │
@@ -303,13 +413,17 @@ SmartNutriTracker/
 │   ├── Alimento.cs / MenusDiario.cs / MenuAlimento.cs
 │   ├── LogsAuditorium.cs
 │   ├── Notificacion.cs
+│   ├── PerfilEstudiante.cs / HistorialFisico.cs
+│   ├── ConsumoAlimento.cs / HabitoDiario.cs
 │   └── SmartNutriTrackerContext.cs
 │
 ├── Servicios/
 │   ├── UsuarioServicio.cs / ImcServicio.cs / NutricionServicio.cs
 │   ├── RecomendacionServicio.cs / AuditoriaServicio.cs / SesionServicio.cs
 │   ├── NotificacionServicio.cs / AlertaServicio.cs
-│   └── ContadorNotificacionesServicio.cs
+│   ├── ContadorNotificacionesServicio.cs / PerfilEstudianteServicio.cs
+│   ├── ConsumoServicio.cs / HabitoServicio.cs
+│   └── CalculosNutricionales.cs / ValidadorCampos.cs
 │
 ├── wwwroot/
 │   ├── app.css
@@ -327,7 +441,7 @@ SmartNutriTracker contempla medidas de protección de información:
 - Contraseñas almacenadas mediante hash.
 - Validación de datos durante el registro.
 - Comprobación de correos electrónicos duplicados.
-- Validación de los roles permitidos en el registro público.
+- Validación de campos y roles existentes en el registro.
 - Separación de responsabilidades mediante servicios y modelos.
 
 ## 👥 Equipo de desarrollo
@@ -339,7 +453,7 @@ Proyecto académico desarrollado como parte de la asignatura de **Programación 
 | Institución | Universidad del Valle (UNIVALLE) |
 | Proyecto | SmartNutriTracker |
 | Asignatura | Programación Web III |
-| Repositorio | [GitHub - SmartNutriTracker](https://github.com/chrischidori27-debug/SmartNutriTracker) |
+| Repositorio | [GitHub - SmartNutriTracker-jefes](https://github.com/chrischidori27-debug/SmartNutriTracker-jefes) |
 
 ## 📌 Estado del proyecto
 

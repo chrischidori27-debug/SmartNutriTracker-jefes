@@ -1,5 +1,4 @@
 @page "/menus"
-@rendermode InteractiveServer
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.EntityFrameworkCore
@@ -9,6 +8,8 @@
 @inject NutricionServicio Nutricion
 @inject AuditoriaServicio Auditoria
 @inject AlertaServicio Alertas
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
 
 <PageTitle>Menús diarios | SmartNutriTracker</PageTitle>
 
@@ -223,6 +224,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Sesion.TieneRol("Administrador", "Nutricionista"))
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
         await Cargar();
     }
 

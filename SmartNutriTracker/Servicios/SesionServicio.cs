@@ -11,6 +11,11 @@ public class SesionServicio
     public string? Rol { get; private set; }
     public bool Autenticado => UsuarioId.HasValue;
 
+    public bool TieneRol(params string[] roles) =>
+        Autenticado &&
+        Rol is not null &&
+        roles.Contains(Rol, StringComparer.OrdinalIgnoreCase);
+
     public void Iniciar(Usuario usuario)
     {
         UsuarioId = usuario.Id;

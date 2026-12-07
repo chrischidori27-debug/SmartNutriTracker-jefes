@@ -1,0 +1,190 @@
+@page "/mi-perfil"
+
+@using SmartNutriTracker.Api
+@using SmartNutriTracker.Servicios
+@inject PerfilEstudianteServicio Perfiles
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
+
+<PageTitle>Mi perfil | SmartNutriTracker</PageTitle>
+
+@if (!Sesion.TieneRol("Estudiante"))
+{
+    <div class="adm-page">
+        <div class="adm-msg error">Esta sección es exclusiva para cuentas de estudiante.</div>
+    </div>
+}
+else if (cargando)
+{
+    <div class="adm-page"><div class="adm-card adm-empty">Cargando tu perfil...</div></div>
+}
+else if (perfil is null)
+{
+    <div class="adm-page">
+        <div class="adm-head">
+            <span class="adm-tag">MI SEGUIMIENTO</span>
+            <h1>Mi perfil</h1>
+        </div>
+        <div class="adm-msg error">No hay un perfil estudiantil activo vinculado a esta cuenta. Solicita apoyo al personal autorizado.</div>
+    </div>
+}
+else
+{
+    var ultimo = perfil.Historial.OrderByDescending(control => control.Fecha).FirstOrDefault();
+    <div class="adm-page mi-perfil-page">
+        <div class="adm-head">
+            <span class="adm-tag">MI SEGUIMIENTO</span>
+            <h1>Mi perfil</h1>
+            <p>Consulta tus datos y registra la actualización de tu peso y objetivo.</p>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(mensaje))
+        {
+            <div class="adm-msg @(esError ? "error" : "ok")">@mensaje</div>
+        }
+
+        <div class="adm-card">
+            <h2>@perfil.Nombre</h2>
+            <p class="mi-perfil-correo">@perfil.Correo · Nacimiento: @perfil.FechaNacimiento.ToString("dd/MM/yyyy")</p>
+            <div class="estudiante-resumen">
+                <div><span>OBJETIVO</span><strong>@perfil.Objetivo</strong></div>
+                <div><span>ALTURA</span><strong>@perfil.Altura.ToString("0.00") m</strong></div>
+                <div><span>ÚLTIMO PESO</span><strong>@(ultimo is null ? "—" : $"{ultimo.Peso:0.0} kg")</strong></div>
+                <div><span>ÚLTIMO IMC</span><strong>@(ultimo is null ? "—" : ultimo.Imc.ToString("0.0"))</strong></div>
+            </div>
+        </div>
+
+        <div class="adm-card mi-perfil-form">
+            <h2>Actualizar mi seguimiento</h2>
+            <EditForm Model="actualizacion" OnValidSubmit="Guardar" FormName="actualizar-mi-perfil">
+                <DataAnnotationsValidator />
+                <div class="adm-form">
+                    <div class="adm-field">
+                        <label>Peso actual (kg)</label>
+                        <InputNumber @bind-Value="actualizacion.Peso" />
+                    </div>
+                    <div class="adm-field">
+                        <label>Objetivo nutricional</label>
+                        <InputSelect @bind-Value="actualizacion.Objetivo">
+                            @foreach (var objetivo in CalculosNutricionales.Objetivos)
+                            {
+                                <option value="@objetivo">@objetivo</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+                @if (confirmarCambio)
+                {
+                    <label class="estudiante-confirmacion">
+                        <InputCheckbox @bind-Value="actualizacion.ConfirmarCambioGrande" />
+                        Confirmo que el cambio de peso es correcto.
+                    </label>
+                }
+                <div class="adm-actions">
+                    <button class="adm-btn adm-btn-primary" type="submit" disabled="@guardando">Guardar actualización</button>
+                </div>
+            </EditForm>
+        </div>
+
+        <div class="adm-card">
+            <div class="mi-perfil-grafica-cabecera">
+                <div>
+                    <h2>Evolución física</h2>
+                    <p>Se muestran tus últimos controles registrados.</p>
+                </div>
+                <div class="adm-actions no-print" role="group" aria-label="Métrica del gráfico">
+                    <button class="adm-btn @(metrica == "peso" ? "adm-btn-primary" : "")" @onclick='() => metrica = "peso"'>Peso</button>
+                    <button class="adm-btn @(metrica == "imc" ? "adm-btn-primary" : "")" @onclick='() => metrica = "imc"'>IMC</button>
+                </div>
+            </div>
+            <StudentTrendChart Controles="perfil.Historial" Metrica="metrica" />
+            <p class="mi-perfil-nota">El IMC es un indicador de seguimiento y no sustituye una valoración profesional.</p>
+        </div>
+
+        <div class="adm-card">
+            <h2>Historial de controles</h2>
+            @if (perfil.Historial.Count == 0)
+            {
+                <div class="adm-empty">Aún no tienes controles registrados.</div>
+            }
+            else
+            {
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead><tr><th>FECHA</th><th class="adm-num">PESO</th><th class="adm-num">ALTURA</th><th class="adm-num">IMC</th></tr></thead>
+                        <tbody>
+                            @foreach (var control in perfil.Historial.OrderByDescending(item => item.Fecha))
+                            {
+                                <tr>
+                                    <td>@control.Fecha.ToString("dd/MM/yyyy")</td>
+                                    <td class="adm-num">@control.Peso.ToString("0.0") kg</td>
+                                    <td class="adm-num">@control.Altura.ToString("0.00") m</td>
+                                    <td class="adm-num">@control.Imc.ToString("0.0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private EstudianteDTO? perfil;
+    private readonly ActualizarControlDTO actualizacion = new();
+    private bool cargando = true;
+    private bool guardando;
+    private bool confirmarCambio;
+    private bool esError;
+    private string mensaje = "";
+    private string metrica = "peso";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.TieneRol("Estudiante") || Sesion.UsuarioId is not int usuarioId)
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
+        perfil = await Perfiles.ObtenerPropioAsync(usuarioId);
+        if (perfil is not null)
+        {
+            var ultimo = perfil.Historial.OrderByDescending(control => control.Fecha).FirstOrDefault();
+            actualizacion.Peso = ultimo?.Peso ?? 0;
+            actualizacion.Objetivo = perfil.Objetivo;
+        }
+        cargando = false;
+    }
+
+    private async Task Guardar()
+    {
+        if (guardando || Sesion.UsuarioId is not int usuarioId)
+        {
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            var resultado = await Perfiles.ActualizarPerfilPropioAsync(usuarioId, actualizacion);
+            mensaje = resultado.Mensaje;
+            esError = !resultado.Exito;
+            confirmarCambio = resultado.RequiereConfirmacion;
+
+            if (resultado.Exito)
+            {
+                perfil = await Perfiles.ObtenerPropioAsync(usuarioId);
+                actualizacion.Objetivo = perfil?.Objetivo ?? actualizacion.Objetivo;
+                actualizacion.Peso = perfil?.Historial.OrderByDescending(control => control.Fecha).FirstOrDefault()?.Peso
+                    ?? actualizacion.Peso;
+                actualizacion.ConfirmarCambioGrande = false;
+            }
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

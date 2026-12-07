@@ -1,8 +1,8 @@
 ﻿@page "/recomendaciones"
-@rendermode InteractiveServer
 @using SmartNutriTracker.Servicios
 @inject RecomendacionServicio RecomendacionService
 @inject SesionServicio Sesion
+@inject NavigationManager Navigation
 
 <PageTitle>Recomendaciones Inteligentes | SmartNutriTracker</PageTitle>
 
@@ -247,6 +247,16 @@
     private string? mensajeError;
     private PlanRecomendacionDto? plan;
     private bool notificacionCreada;
+
+    protected override Task OnInitializedAsync()
+    {
+        if (!Sesion.TieneRol("Administrador", "Nutricionista", "Estudiante"))
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+        }
+
+        return Task.CompletedTask;
+    }
 
     private async Task CalcularAsync()
     {

@@ -5,10 +5,14 @@ namespace SmartNutriTracker.Servicios;
 public class ContadorNotificacionesServicio
 {
     private readonly NotificacionServicio _notificaciones;
+    private readonly SesionServicio _sesion;
 
-    public ContadorNotificacionesServicio(NotificacionServicio notificaciones)
+    public ContadorNotificacionesServicio(
+        NotificacionServicio notificaciones,
+        SesionServicio sesion)
     {
         _notificaciones = notificaciones;
+        _sesion = sesion;
     }
 
     public int NoLeidas { get; private set; }
@@ -17,7 +21,11 @@ public class ContadorNotificacionesServicio
 
     public async Task ActualizarAsync()
     {
-        NoLeidas = await _notificaciones.ContarNoLeidasAsync(null, todas: true);
+        NoLeidas = !_sesion.Autenticado
+            ? 0
+            : await _notificaciones.ContarNoLeidasAsync(
+                _sesion.UsuarioId,
+                todas: _sesion.TieneRol("Administrador"));
         Cambio?.Invoke();
     }
 }

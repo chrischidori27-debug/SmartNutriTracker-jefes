@@ -1,5 +1,4 @@
 @page "/notificaciones"
-@rendermode InteractiveServer
 
 @using SmartNutriTracker.Servicios
 @inject NotificacionServicio ServicioNotificaciones
@@ -7,6 +6,7 @@
 @inject AuditoriaServicio Auditoria
 @inject SesionServicio Sesion
 @inject ContadorNotificacionesServicio Contador
+@inject NavigationManager Navigation
 
 <PageTitle>Notificaciones | SmartNutriTracker</PageTitle>
 
@@ -73,7 +73,10 @@
         <h3 class="rec-label">FILTRAR BANDEJA</h3>
 
         <div class="noti-filtros">
-            <button class="noti-filtro @(filtro == "todas" ? "activo" : "")" @onclick='() => CambiarFiltro("todas")'>Todas</button>
+            @if (Sesion.TieneRol("Administrador"))
+            {
+                <button class="noti-filtro @(filtro == "todas" ? "activo" : "")" @onclick='() => CambiarFiltro("todas")'>Todas</button>
+            }
             <button class="noti-filtro @(filtro == "mias" ? "activo" : "")" @onclick='() => CambiarFiltro("mias")'>Para mí</button>
             <button class="noti-filtro @(filtro == "alerta" ? "activo" : "")" @onclick='() => CambiarFiltro("alerta")'>Alertas</button>
             <button class="noti-filtro @(filtro == "recordatorio" ? "activo" : "")" @onclick='() => CambiarFiltro("recordatorio")'>Recordatorios</button>
@@ -81,8 +84,11 @@
         </div>
 
         <div class="noti-acciones">
-            <button class="rec-btn-primary noti-accion" @onclick="EvaluarAlertasAsync" disabled="@ocupado">Evaluar alertas de hoy</button>
-            <button class="rec-btn-primary noti-accion" @onclick="GenerarRecordatoriosAsync" disabled="@ocupado">Generar recordatorios</button>
+            @if (Sesion.TieneRol("Administrador", "Nutricionista"))
+            {
+                <button class="rec-btn-primary noti-accion" @onclick="EvaluarAlertasAsync" disabled="@ocupado">Evaluar alertas de hoy</button>
+                <button class="rec-btn-primary noti-accion" @onclick="GenerarRecordatoriosAsync" disabled="@ocupado">Generar recordatorios</button>
+            }
             <button class="rec-btn-primary noti-accion" @onclick="MarcarTodasAsync" disabled="@ocupado">Marcar todas como leídas</button>
         </div>
     </div>
@@ -150,7 +156,7 @@
 
 @code {
     private List<NotificacionDto> lista = new();
-    private string filtro = "todas";
+    private string filtro = "mias";
     private string mensaje = "";
     private bool esError;
     private bool cargando = true;
@@ -158,6 +164,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Sesion.Autenticado)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
         await Cargar();
     }
 
@@ -169,7 +181,7 @@
             var tipo = filtro is "alerta" or "recordatorio" or "recomendacion" ? filtro : null;
             lista = await ServicioNotificaciones.ListarAsync(
                 Sesion.UsuarioId,
-                todas: filtro != "mias",
+                todas: filtro == "todas" && Sesion.TieneRol("Administrador"),
                 tipo: tipo);
 
             await Contador.ActualizarAsync();

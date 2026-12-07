@@ -30,6 +30,77 @@ BEGIN
 END
 """;
 
+const string SqlAsegurarRegistroHabitos = """
+IF OBJECT_ID(N'dbo.ConsumosAlimento', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ConsumosAlimento](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_ConsumosAlimento] PRIMARY KEY,
+        [UsuarioId] int NOT NULL,
+        [AlimentoId] int NOT NULL,
+        [TipoComida] nvarchar(20) NOT NULL,
+        [Porciones] decimal(10, 2) NOT NULL,
+        [Fecha] date NOT NULL,
+        [Calorias] decimal(10, 2) NOT NULL,
+        [Proteinas] decimal(10, 2) NOT NULL,
+        [Carbohidratos] decimal(10, 2) NOT NULL,
+        [Grasas] decimal(10, 2) NOT NULL,
+        [FechaRegistro] datetime2 NOT NULL CONSTRAINT [DF_ConsumosAlimento_FechaRegistro] DEFAULT (sysdatetime()),
+        CONSTRAINT [FK_ConsumosAlimento_Usuarios] FOREIGN KEY ([UsuarioId]) REFERENCES [dbo].[Usuarios]([Id]),
+        CONSTRAINT [FK_ConsumosAlimento_Alimentos] FOREIGN KEY ([AlimentoId]) REFERENCES [dbo].[Alimentos]([Id]),
+        CONSTRAINT [CK_ConsumosAlimento_Porciones] CHECK ([Porciones] > 0),
+        CONSTRAINT [CK_ConsumosAlimento_TipoComida] CHECK ([TipoComida] IN (N'Desayuno', N'Media mañana', N'Almuerzo', N'Merienda', N'Cena'))
+    );
+    CREATE INDEX [IX_ConsumosAlimento_Usuario_Fecha] ON [dbo].[ConsumosAlimento] ([UsuarioId], [Fecha]);
+END
+
+IF OBJECT_ID(N'dbo.HabitosDiarios', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[HabitosDiarios](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_HabitosDiarios] PRIMARY KEY,
+        [UsuarioId] int NOT NULL,
+        [Fecha] date NOT NULL,
+        [HorasSueno] decimal(4, 2) NOT NULL,
+        [AguaLitros] decimal(4, 2) NOT NULL,
+        [MinutosActividad] int NOT NULL,
+        [TipoActividad] nvarchar(80) NULL,
+        [FechaRegistro] datetime2 NOT NULL CONSTRAINT [DF_HabitosDiarios_FechaRegistro] DEFAULT (sysdatetime()),
+        CONSTRAINT [FK_HabitosDiarios_Usuarios] FOREIGN KEY ([UsuarioId]) REFERENCES [dbo].[Usuarios]([Id]),
+        CONSTRAINT [UQ_HabitosDiarios_Usuario_Fecha] UNIQUE ([UsuarioId], [Fecha]),
+        CONSTRAINT [CK_HabitosDiarios_Sueno] CHECK ([HorasSueno] BETWEEN 0 AND 24),
+        CONSTRAINT [CK_HabitosDiarios_Agua] CHECK ([AguaLitros] BETWEEN 0 AND 10),
+        CONSTRAINT [CK_HabitosDiarios_Actividad] CHECK ([MinutosActividad] BETWEEN 0 AND 600)
+    );
+END
+""";
+
+const string SqlAsegurarPerfilesEstudiante = """
+IF OBJECT_ID(N'dbo.PerfilesEstudiante', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[PerfilesEstudiante](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_PerfilesEstudiante] PRIMARY KEY,
+        [UsuarioId] int NOT NULL,
+        [FechaNacimiento] date NOT NULL,
+        [Objetivo] nvarchar(50) NOT NULL,
+        CONSTRAINT [UQ_PerfilesEstudiante_UsuarioId] UNIQUE ([UsuarioId]),
+        CONSTRAINT [FK_PerfilesEstudiante_Usuarios] FOREIGN KEY ([UsuarioId]) REFERENCES [dbo].[Usuarios]([Id])
+    );
+END
+
+IF OBJECT_ID(N'dbo.HistorialFisico', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[HistorialFisico](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_HistorialFisico] PRIMARY KEY,
+        [PerfilId] int NOT NULL,
+        [Peso] decimal(5, 2) NOT NULL,
+        [Altura] decimal(4, 2) NOT NULL,
+        [IMC] decimal(5, 2) NOT NULL,
+        [FechaRegistro] datetime2 NOT NULL,
+        CONSTRAINT [FK_HistorialFisico_PerfilesEstudiante] FOREIGN KEY ([PerfilId]) REFERENCES [dbo].[PerfilesEstudiante]([Id])
+    );
+    CREATE INDEX [IX_HistorialFisico_Perfil_Fecha] ON [dbo].[HistorialFisico] ([PerfilId], [FechaRegistro]);
+END
+""";
+
 var builder = WebApplication.CreateBuilder(args);
 
 // HU-29: logger global a archivo (carpeta logs/)
@@ -69,7 +140,12 @@ builder.Services.AddScoped<RecomendacionServicio>();
 builder.Services.AddScoped<NotificacionServicio>();
 builder.Services.AddScoped<ContadorNotificacionesServicio>();
 builder.Services.AddScoped<AlertaServicio>();
+builder.Services.AddScoped<PerfilEstudianteServicio>();
 builder.Services.AddScoped<SesionServicio>();
+builder.Services.AddScoped<UsuarioSesion>();
+builder.Services.AddScoped<AlimentoServicio>();
+builder.Services.AddScoped<ConsumoServicio>();
+builder.Services.AddScoped<HabitoServicio>();
 builder.Services.Configure<LimitesAlertas>(
     builder.Configuration.GetSection("LimitesAlertas"));
 
@@ -124,6 +200,8 @@ using (var scope = app.Services.CreateScope())
 
         // La tabla de notificaciones puede no existir en una BD creada antes.
         await context.Database.ExecuteSqlRawAsync(SqlAsegurarNotificaciones);
+        await context.Database.ExecuteSqlRawAsync(SqlAsegurarRegistroHabitos);
+        await context.Database.ExecuteSqlRawAsync(SqlAsegurarPerfilesEstudiante);
 
         // Equipo 6: deja la bandeja lista al arrancar (HU-27 y HU-28).
         var notificaciones = scope.ServiceProvider.GetRequiredService<NotificacionServicio>();

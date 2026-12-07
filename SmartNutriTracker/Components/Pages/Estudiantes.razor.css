@@ -1,0 +1,91 @@
+.estudiante-correo {
+    color: var(--color-apagado);
+    font-size: 12px;
+}
+
+.estudiante-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin: 18px 0;
+}
+
+.estudiante-resumen > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border: 1px solid var(--color-borde);
+    border-radius: 9px;
+}
+
+.estudiante-resumen span {
+    color: var(--color-apagado);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.estudiante-resumen strong {
+    font-size: 13px;
+}
+
+.estudiante-confirmacion {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+    color: var(--color-texto);
+    font-size: 13px;
+}
+
+.estudiantes-page .student-trend-svg {
+    margin-top: 12px;
+}
+
+.adm-card h3 {
+    margin: 20px 0 10px;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+@media print {
+    .estudiantes-page {
+        padding: 0 !important;
+    }
+
+    .estudiantes-page .adm-head,
+    .estudiantes-page .adm-stats,
+    .estudiantes-page > .adm-card,
+    .estudiantes-page .no-print {
+        display: none !important;
+    }
+
+    .estudiantes-layout {
+        display: block !important;
+    }
+
+    .estudiante-seguimiento {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: #ffffff !important;
+        color: #111111 !important;
+        box-shadow: none !important;
+    }
+
+    .estudiante-seguimiento * {
+        color: #111111 !important;
+        background-color: #ffffff !important;
+        box-shadow: none !important;
+    }
+
+    .estudiante-seguimiento .adm-table-wrap {
+        overflow: visible !important;
+    }
+
+    .estudiante-seguimiento th,
+    .estudiante-seguimiento td {
+        border: 1px solid #bbbbbb !important;
+    }
+}

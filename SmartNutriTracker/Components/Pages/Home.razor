@@ -1,4 +1,6 @@
 ﻿@page "/"
+@using SmartNutriTracker.Servicios
+@inject SesionServicio Sesion
 
 <PageTitle>Inicio | SmartNutriTracker</PageTitle>
 
@@ -26,14 +28,21 @@
             </p>
 
             <div class="hero-actions">
-                <NavLink href="login" class="primary-button">
-                    Iniciar sesión
-                    <span>→</span>
-                </NavLink>
+                @if (Sesion.Autenticado)
+                {
+                    <span class="primary-button">Bienvenido, @Sesion.Nombre · @Sesion.Rol</span>
+                }
+                else
+                {
+                    <NavLink href="login" class="primary-button">
+                        Iniciar sesión
+                        <span>→</span>
+                    </NavLink>
 
-                <NavLink href="registro" class="secondary-button">
-                    Crear una cuenta
-                </NavLink>
+                    <NavLink href="registro" class="secondary-button">
+                        Crear una cuenta
+                    </NavLink>
+                }
             </div>
 
             <div class="hero-note">

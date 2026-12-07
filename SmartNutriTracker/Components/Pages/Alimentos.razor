@@ -1,5 +1,4 @@
 @page "/alimentos"
-@rendermode InteractiveServer
 
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.EntityFrameworkCore
@@ -7,6 +6,8 @@
 @using SmartNutriTracker.Servicios
 @inject IDbContextFactory<SmartNutriTrackerContext> DbFactory
 @inject AuditoriaServicio Auditoria
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
 
 <PageTitle>Alimentos | SmartNutriTracker</PageTitle>
 
@@ -180,6 +181,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Sesion.TieneRol("Administrador", "Nutricionista"))
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
         await Cargar();
     }
 
