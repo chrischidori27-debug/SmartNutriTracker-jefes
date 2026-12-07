@@ -1,4 +1,4 @@
-@page "/consumo"
+﻿@page "/consumo"
 
 @inject ConsumoServicio ConsumoSvc
 @inject AlimentoServicio CatalogoSvc
@@ -362,7 +362,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.EstaAutenticado)
+        if (!Sesion.EstaAutenticado || Sesion.Rol != "Estudiante")
         {
             Nav.NavigateTo("/login");
             return;

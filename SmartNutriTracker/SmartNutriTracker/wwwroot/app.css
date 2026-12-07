@@ -249,3 +249,10 @@ body,
     color: #ffffff !important;
     font-family: "Manrope", sans-serif !important;
 }
+/* PEGAR AL FINAL de wwwroot/app.css  (oculta menú y encabezado al imprimir) */
+@media print {
+    .sidebar, .top-header { display: none !important; }
+    .page { display: block !important; }
+    .main-content, .content-area { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    body { background: #ffffff !important; }
+}

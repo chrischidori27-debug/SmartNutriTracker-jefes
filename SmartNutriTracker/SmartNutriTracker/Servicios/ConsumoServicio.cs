@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartNutriTracker.Modelos;
 
 namespace SmartNutriTracker.Servicios
@@ -154,6 +154,21 @@ namespace SmartNutriTracker.Servicios
             await context.SaveChangesAsync();
 
             return (true, "Registro actualizado correctamente.");
+        }
+
+        public async Task<List<ConsumoAlimento>> ListarRangoAsync(int usuarioId, DateTime fechaFin, int dias)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+
+            var fin = fechaFin.Date;
+            var inicio = fin.AddDays(-(dias - 1));
+
+            return await context.ConsumosAlimento
+                .AsNoTracking()
+                .Include(c => c.Alimento)
+                .Where(c => c.UsuarioId == usuarioId && c.Fecha >= inicio && c.Fecha <= fin)
+                .OrderBy(c => c.Fecha).ThenBy(c => c.Id)
+                .ToListAsync();
         }
 
         public async Task<List<ResumenNutricionalDia>> ResumenDiarioAsync(int usuarioId, DateTime fechaFin, int dias)

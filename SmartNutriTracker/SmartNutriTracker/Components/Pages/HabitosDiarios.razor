@@ -1,4 +1,4 @@
-@page "/habitos"
+﻿@page "/habitos"
 
 @inject HabitoServicio HabitoSvc
 @inject UsuarioSesion Sesion
@@ -244,7 +244,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Sesion.EstaAutenticado)
+        if (!Sesion.EstaAutenticado || Sesion.Rol != "Estudiante")
         {
             Nav.NavigateTo("/login");
             return;

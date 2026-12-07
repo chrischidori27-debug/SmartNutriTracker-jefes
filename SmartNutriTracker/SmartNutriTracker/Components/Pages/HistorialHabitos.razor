@@ -1,19 +1,32 @@
-@page "/historial"
+﻿@page "/historial"
 
 @inject HabitoServicio HabitoSvc
 @inject ConsumoServicio ConsumoSvc
 @inject UsuarioSesion Sesion
 @inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IDbContextFactory<SmartNutriTrackerContext> ContextFactory
+@using Microsoft.EntityFrameworkCore
 
 <PageTitle>Historial de hábitos | SmartNutriTracker</PageTitle>
 
 <div class="historial-page">
 
-    <div class="historial-header">
+    <div class="solo-impresion">
+        <h2>SmartNutriTracker · Colegio Innovare</h2>
+        <p><strong>Historial de hábitos y alimentación</strong></p>
+        <p>Usuario: @NombreObjetivo</p>
+        <p>Período: @(DiasPeriodo.Count > 0 ? TextoFecha(DiasPeriodo.First()) + " al " + TextoFecha(DiasPeriodo.Last()) : "")</p>
+        <p>Impreso el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+    </div>
+
+    <div class="historial-header no-print">
         <div>
             <span class="tag">REGISTRO DE HÁBITOS</span>
-            <h1>Historial de hábitos</h1>
-            <p>Revisa tu evolución e identifica mejoras o retrocesos frente al período anterior.</p>
+            <h1>Historial de hábitos@(EsOtroUsuario ? " · " + NombreObjetivo : "")</h1>
+            <p>@(EsOtroUsuario
+                ? "Seguimiento completo de hábitos y alimentación del estudiante."
+                : "Revisa tu evolución e identifica mejoras o retrocesos frente al período anterior.")</p>
         </div>
 
         <div class="chips">
@@ -124,11 +137,15 @@
                     <span class="seccion-tag">DETALLE</span>
                     <h2>Registro día por día</h2>
                 </div>
+
+                <button type="button" class="btn-imprimir no-print" @onclick="ImprimirAsync">
+                    🖨 Imprimir historial
+                </button>
             </div>
 
             @if (HabitosActuales.Count == 0 && !ConsumoActual.Any(c => c.Registros > 0))
             {
-                <p class="vacio">Aún no tienes registros en este período.</p>
+                <p class="vacio">Aún no hay registros en este período.</p>
             }
 
             <div class="tabla">
@@ -140,13 +157,17 @@
                     <span>ACTIVIDAD</span>
                     <span>CALORÍAS</span>
                     <span>METAS</span>
-                    <span>CORREGIR</span>
+                    @if (!EsOtroUsuario)
+                    {
+                        <span class="no-print">CORREGIR</span>
+                    }
                 </div>
 
                 @foreach (var dia in DiasPeriodo.OrderByDescending(d => d))
                 {
                     var habito = HabitosActuales.FirstOrDefault(h => h.Fecha == dia);
                     var consumo = ConsumoActual.FirstOrDefault(c => c.Fecha == dia);
+                    var comidas = ComidasDelDia(dia);
 
                     <div class="fila fila-dato">
                         <span>@TextoFecha(dia)</span>
@@ -182,10 +203,32 @@
                             <span class="metas-fila">@MetasDe(habito) / 3</span>
                         }
 
-                        <span class="acciones">
-                            <a href="habitos?fecha=@ParametroFecha(dia)">Hábitos</a>
-                            <a href="consumo?fecha=@ParametroFecha(dia)">Consumo</a>
-                        </span>
+                        @if (!EsOtroUsuario)
+                        {
+                            <span class="acciones no-print">
+                                <a href="habitos?fecha=@ParametroFecha(dia)">Hábitos</a>
+                                <a href="consumo?fecha=@ParametroFecha(dia)">Consumo</a>
+                            </span>
+                        }
+
+                        <div class="detalle-comidas">
+                            <span class="detalle-titulo">ALIMENTOS CONSUMIDOS</span>
+
+                            @if (comidas.Count == 0)
+                            {
+                                <span class="sin-dato">Sin alimentos registrados este día.</span>
+                            }
+                            else
+                            {
+                                foreach (var grupo in comidas)
+                                {
+                                    <div class="comida-linea">
+                                        <strong>@grupo.Key:</strong>
+                                        @string.Join(" · ", grupo.Select(c => c.Alimento.Nombre + " ×" + Num(c.Porciones) + " (" + Num(c.Calorias) + " kcal)"))
+                                    </div>
+                                }
+                            }
+                        </div>
                     </div>
                 }
 
@@ -211,6 +254,14 @@
     private List<HabitoDiario> HabitosPrevios = new();
     private List<ResumenNutricionalDia> ConsumoActual = new();
     private List<ResumenNutricionalDia> ConsumoPrevio = new();
+    private List<ConsumoAlimento> ConsumosDetalle = new();
+
+    [SupplyParameterFromQuery(Name = "usuarioId")]
+    public int? UsuarioIdParametro { get; set; }
+
+    private int UsuarioObjetivoId;
+    private string NombreObjetivo = "";
+    private bool EsOtroUsuario;
 
     private int PeriodoDias = 7;
     private string Metrica = "Sueño";
@@ -293,8 +344,40 @@
             return;
         }
 
+        UsuarioObjetivoId = Sesion.UsuarioId;
+        NombreObjetivo = Sesion.Nombre;
+        EsOtroUsuario = false;
+
+        // Administrador, Docente y Nutricionista pueden ver el historial de cualquier usuario
+        string[] seguimiento = { "Administrador", "Docente", "Nutricionista" };
+
+        if (UsuarioIdParametro.HasValue
+            && UsuarioIdParametro.Value != Sesion.UsuarioId
+            && seguimiento.Contains(Sesion.Rol))
+        {
+            await using var context = await ContextFactory.CreateDbContextAsync();
+            var objetivo = await context.Usuarios.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == UsuarioIdParametro.Value);
+
+            if (objetivo != null)
+            {
+                UsuarioObjetivoId = objetivo.Id;
+                NombreObjetivo = objetivo.Nombre;
+                EsOtroUsuario = true;
+            }
+        }
+
         await CargarAsync();
     }
+
+    private async Task ImprimirAsync() => await JS.InvokeVoidAsync("window.print");
+
+    private List<IGrouping<string, ConsumoAlimento>> ComidasDelDia(DateTime dia) =>
+        ConsumosDetalle
+            .Where(c => c.Fecha == dia)
+            .GroupBy(c => c.TipoComida)
+            .OrderBy(g => Array.IndexOf(ConsumoServicio.TiposComida, g.Key))
+            .ToList();
 
     private async Task CambiarPeriodoAsync(int dias)
     {
@@ -316,10 +399,11 @@
                 .Select(i => hoy.AddDays(-(PeriodoDias - 1) + i))
                 .ToList();
 
-            HabitosActuales = await HabitoSvc.ListarRecientesAsync(Sesion.UsuarioId, hoy, PeriodoDias);
-            HabitosPrevios = await HabitoSvc.ListarRecientesAsync(Sesion.UsuarioId, anterior, PeriodoDias);
-            ConsumoActual = await ConsumoSvc.ResumenDiarioAsync(Sesion.UsuarioId, hoy, PeriodoDias);
-            ConsumoPrevio = await ConsumoSvc.ResumenDiarioAsync(Sesion.UsuarioId, anterior, PeriodoDias);
+            HabitosActuales = await HabitoSvc.ListarRecientesAsync(UsuarioObjetivoId, hoy, PeriodoDias);
+            HabitosPrevios = await HabitoSvc.ListarRecientesAsync(UsuarioObjetivoId, anterior, PeriodoDias);
+            ConsumoActual = await ConsumoSvc.ResumenDiarioAsync(UsuarioObjetivoId, hoy, PeriodoDias);
+            ConsumoPrevio = await ConsumoSvc.ResumenDiarioAsync(UsuarioObjetivoId, anterior, PeriodoDias);
+            ConsumosDetalle = await ConsumoSvc.ListarRangoAsync(UsuarioObjetivoId, hoy, PeriodoDias);
         }
         catch (Exception)
         {
