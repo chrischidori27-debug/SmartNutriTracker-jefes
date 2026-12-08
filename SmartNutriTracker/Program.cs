@@ -6,6 +6,9 @@ using SmartNutriTracker.Servicios;
 using SmartNutriTracker.Middleware;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 // HU-27: tabla nueva. Si la base de datos ya existía, EnsureCreated no la agrega;
 // este SQL con IF NOT EXISTS deja el esquema al día sin borrar información.
@@ -101,7 +104,30 @@ BEGIN
 END
 """;
 
+const string SqlAsegurarCitasNutricionales = """
+IF OBJECT_ID(N'dbo.CitasNutricionales', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[CitasNutricionales](
+        [Id] int IDENTITY(1,1) NOT NULL CONSTRAINT [PK_CitasNutricionales] PRIMARY KEY,
+        [EstudianteId] int NOT NULL,
+        [NutricionistaId] int NOT NULL,
+        [FechaHora] datetime2 NOT NULL,
+        [Motivo] nvarchar(500) NULL,
+        [Estado] nvarchar(20) NOT NULL CONSTRAINT [DF_CitasNutricionales_Estado] DEFAULT (N'Pendiente'),
+        [FechaSolicitud] datetime2 NOT NULL CONSTRAINT [DF_CitasNutricionales_FechaSolicitud] DEFAULT (sysdatetime()),
+        [FechaActualizacion] datetime2 NULL,
+        CONSTRAINT [FK_CitasNutricionales_Estudiante] FOREIGN KEY ([EstudianteId]) REFERENCES [dbo].[Usuarios]([Id]),
+        CONSTRAINT [FK_CitasNutricionales_Nutricionista] FOREIGN KEY ([NutricionistaId]) REFERENCES [dbo].[Usuarios]([Id])
+    );
+    CREATE INDEX [IX_CitasNutricionales_Estudiante_FechaHora] ON [dbo].[CitasNutricionales] ([EstudianteId], [FechaHora]);
+    CREATE UNIQUE INDEX [UX_CitasNutricionales_Nutricionista_FechaHora]
+        ON [dbo].[CitasNutricionales] ([NutricionistaId], [FechaHora])
+        WHERE [Estado] <> N'Rechazada' AND [Estado] <> N'Cancelada';
+END
+""";
+
 var builder = WebApplication.CreateBuilder(args);
+var jwtOptions = JwtOptions.FromConfiguration(builder.Configuration);
 
 // HU-29: logger global a archivo (carpeta logs/)
 builder.Logging.AddProvider(
@@ -110,6 +136,29 @@ builder.Logging.AddProvider(
 // Servicios de Blazor
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey));
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = signingKey,
+            ValidateLifetime = true,
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+            NameClaimType = System.Security.Claims.ClaimTypes.Name,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddSingleton(jwtOptions);
+builder.Services.AddSingleton<JwtTokenService>();
 
 // Conexion con SQL Server
 builder.Services.AddDbContextFactory<SmartNutriTrackerContext>(options =>
@@ -123,6 +172,8 @@ builder.Services.AddScoped<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
 
 // Servicio de usuarios
 builder.Services.AddScoped<UsuarioServicio>();
+builder.Services.AddScoped<DemoDataSeeder>();
+builder.Services.AddScoped<CitaNutricionalServicio>();
 
 // HU-29: auditoría de acciones
 builder.Services.AddScoped<AuditoriaServicio>();
@@ -202,6 +253,21 @@ using (var scope = app.Services.CreateScope())
         await context.Database.ExecuteSqlRawAsync(SqlAsegurarNotificaciones);
         await context.Database.ExecuteSqlRawAsync(SqlAsegurarRegistroHabitos);
         await context.Database.ExecuteSqlRawAsync(SqlAsegurarPerfilesEstudiante);
+        await context.Database.ExecuteSqlRawAsync(SqlAsegurarCitasNutricionales);
+
+        if (app.Environment.IsDevelopment() &&
+            builder.Configuration.GetValue<bool>("DemoData:Enabled"))
+        {
+            var password = builder.Configuration["DemoData:Password"];
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new InvalidOperationException(
+                    "Configura DemoData:Password con User Secrets para crear las cuentas de demostración.");
+            }
+
+            var seeder = scope.ServiceProvider.GetRequiredService<DemoDataSeeder>();
+            await seeder.SeedAsync(password);
+        }
 
         // Equipo 6: deja la bandeja lista al arrancar (HU-27 y HU-28).
         var notificaciones = scope.ServiceProvider.GetRequiredService<NotificacionServicio>();
@@ -213,6 +279,7 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex)
     {
         logger.LogError(ex, "No se pudo inicializar la base de datos. Revisa la cadena de conexión.");
+        throw;
     }
 }
 
@@ -228,12 +295,15 @@ app.UseStatusCodePagesWithReExecute(
     "/not-found",
     createScopeForStatusCodePages: true);
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 
 // HU-32: /openapi/v1.json y /swagger
 app.MapOpenApi();
+app.MapAutenticacionEndpoints();
 app.MapApiEndpoints();
 
 // Equipo 5 (HU-23 a HU-26): endpoints de recomendaciones inteligentes

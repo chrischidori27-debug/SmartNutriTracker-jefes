@@ -29,6 +29,8 @@ public partial class SmartNutriTrackerContext : DbContext
 
     public virtual DbSet<HistorialFisico> HistorialesFisicos { get; set; }
 
+    public virtual DbSet<CitaNutricional> CitasNutricionales { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Alimento>(entity =>
@@ -103,6 +105,29 @@ public partial class SmartNutriTrackerContext : DbContext
             entity.HasOne(d => d.Rol).WithMany(p => p.Usuarios)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Usuarios_Roles");
+        });
+
+        modelBuilder.Entity<CitaNutricional>(entity =>
+        {
+            entity.HasIndex(e => new { e.NutricionistaId, e.FechaHora })
+                .IsUnique()
+                .HasFilter("[Estado] <> N'Rechazada' AND [Estado] <> N'Cancelada'")
+                .HasDatabaseName("UX_CitasNutricionales_Nutricionista_FechaHora");
+
+            entity.Property(e => e.Estado).HasDefaultValue("Pendiente");
+            entity.Property(e => e.FechaSolicitud).HasDefaultValueSql("(sysdatetime())");
+
+            entity.HasOne(e => e.Estudiante)
+                .WithMany()
+                .HasForeignKey(e => e.EstudianteId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_CitasNutricionales_Estudiante");
+
+            entity.HasOne(e => e.Nutricionista)
+                .WithMany()
+                .HasForeignKey(e => e.NutricionistaId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_CitasNutricionales_Nutricionista");
         });
 
         OnModelCreatingPartial(modelBuilder);

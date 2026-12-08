@@ -234,6 +234,26 @@
     </div>
     }
 
+    @if (Sesion.TieneRol("Estudiante", "Nutricionista", "Administrador"))
+    {
+    <div class="menu-section">
+
+        <span class="menu-title">ATENCIÓN NUTRICIONAL</span>
+
+        <nav class="nav flex-column">
+
+            <div class="nav-item">
+                <NavLink class="nav-link" href="citas">
+                    <span class="menu-icon">◷</span>
+                    <span>Citas nutricionales</span>
+                </NavLink>
+            </div>
+
+        </nav>
+
+    </div>
+    }
+
     <!-- PIE DE LA BARRA -->
     <div class="sidebar-footer">
 

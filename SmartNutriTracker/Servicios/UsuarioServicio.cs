@@ -58,16 +58,9 @@ namespace SmartNutriTracker.Servicios
                 return (false, "La contraseña debe tener al menos 8 caracteres.");
             }
 
-            string[] rolesPermitidos =
+            if (!string.Equals(rolNombre, "Estudiante", StringComparison.OrdinalIgnoreCase))
             {
-                "Estudiante",
-                "Docente",
-                "Nutricionista"
-            };
-
-            if (!rolesPermitidos.Contains(rolNombre))
-            {
-                return (false, "No puedes registrarte con ese rol.");
+                return (false, "El registro público solo permite crear cuentas de estudiante.");
             }
 
             await using var context =

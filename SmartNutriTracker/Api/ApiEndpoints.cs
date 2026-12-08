@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using SmartNutriTracker.Modelos;
 using SmartNutriTracker.Servicios;
@@ -12,7 +13,8 @@ namespace SmartNutriTracker.Api
     {
         public static void MapApiEndpoints(this WebApplication app)
         {
-            var api = app.MapGroup("/api");
+            var api = app.MapGroup("/api")
+                .RequireAuthorization();
 
             api.MapGet("/alimentos", async (IDbContextFactory<SmartNutriTrackerContext> factory) =>
                 {
@@ -34,14 +36,36 @@ namespace SmartNutriTracker.Api
                 .WithTags("Alimentos")
                 .Produces<List<AlimentoDto>>();
 
-            api.MapGet("/menus/{id:int}/nutricion", async (int id, NutricionServicio nutricion) =>
+            api.MapGet("/menus/{id:int}/nutricion", async (
+                int id,
+                ClaimsPrincipal principal,
+                IDbContextFactory<SmartNutriTrackerContext> factory,
+                NutricionServicio nutricion) =>
                 {
+                    if (principal.IsInRole("Estudiante"))
+                    {
+                        if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
+                        {
+                            return Results.Unauthorized();
+                        }
+
+                        await using var context = await factory.CreateDbContextAsync();
+                        var menuPropio = await context.MenusDiarios
+                            .AnyAsync(menu => menu.Id == id && menu.UsuarioId == usuarioId);
+                        if (!menuPropio)
+                        {
+                            return Results.NotFound();
+                        }
+                    }
+
                     var resumen = await nutricion.CalcularMenuAsync(id);
 
                     return resumen is null ? Results.NotFound() : Results.Ok(resumen);
                 })
                 .WithName("NutricionDeMenu")
                 .WithSummary("Calcula calorías y macronutrientes de un menú diario (HU-26).")
+                .RequireAuthorization(policy =>
+                    policy.RequireRole("Estudiante", "Docente", "Nutricionista", "Administrador"))
                 .WithTags("Nutrición")
                 .Produces<ResumenNutricional>()
                 .Produces(StatusCodes.Status404NotFound);

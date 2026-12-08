@@ -43,8 +43,8 @@
                 <div class="info-feature">
                     <span class="feature-number">02</span>
                     <div>
-                        <strong>Selecciona tu perfil</strong>
-                        <small>Accede según tu tipo de usuario.</small>
+                        <strong>Cuenta de estudiante</strong>
+                        <small>El personal es registrado por un administrador.</small>
                     </div>
                 </div>
 
@@ -114,21 +114,6 @@
                                maxlength="150"
                                autocomplete="email"
                                required />
-                    </div>
-
-                    <div class="campo">
-                        <label for="rol">Tipo de usuario</label>
-
-                        <select id="rol" @bind="RolSeleccionado" required>
-                            <option value="">Selecciona tu rol</option>
-                            <option value="Estudiante">Estudiante</option>
-                            <option value="Docente">Docente</option>
-                            <option value="Nutricionista">Nutricionista</option>
-                        </select>
-
-                        <small class="campo-ayuda">
-                            Selecciona el perfil que corresponde a tu cuenta.
-                        </small>
                     </div>
 
                     <div class="campo">
@@ -205,7 +190,6 @@
 
     private string Nombre = "";
     private string Correo = "";
-    private string RolSeleccionado = "";
     private string Contrasena = "";
     private string ConfirmarContrasena = "";
 
@@ -238,7 +222,7 @@
                 Nombre,
                 Correo,
                 Contrasena,
-                RolSeleccionado
+                "Estudiante"
             );
 
             RegistroExitoso = resultado.Exito;
@@ -248,7 +232,6 @@
             {
                 Nombre = "";
                 Correo = "";
-                RolSeleccionado = "";
                 Contrasena = "";
                 ConfirmarContrasena = "";
             }

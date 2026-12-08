@@ -128,12 +128,14 @@ public class NotificacionServicio
         return await consulta.CountAsync();
     }
 
-    public async Task<bool> MarcarLeidaAsync(int id)
+    public async Task<bool> MarcarLeidaAsync(
+        int id, int? usuarioId = null, bool puedeVerTodas = false)
     {
         await using var contexto = await _contextFactory.CreateDbContextAsync();
 
         var notificacion = await contexto.Notificaciones.FindAsync(id);
-        if (notificacion == null)
+        if (notificacion == null ||
+            (!puedeVerTodas && notificacion.UsuarioId != usuarioId && notificacion.UsuarioId is not null))
         {
             return false;
         }
@@ -149,15 +151,18 @@ public class NotificacionServicio
         return true;
     }
 
-    public async Task<int> MarcarTodasLeidasAsync(int? usuarioId)
+    public async Task<int> MarcarTodasLeidasAsync(int? usuarioId, bool todas = false)
     {
         await using var contexto = await _contextFactory.CreateDbContextAsync();
 
         var consulta = contexto.Notificaciones.Where(n => !n.Leida);
 
-        consulta = usuarioId.HasValue
-            ? consulta.Where(n => n.UsuarioId == usuarioId.Value || n.UsuarioId == null)
-            : consulta.Where(n => n.UsuarioId == null);
+        if (!todas)
+        {
+            consulta = usuarioId.HasValue
+                ? consulta.Where(n => n.UsuarioId == usuarioId.Value || n.UsuarioId == null)
+                : consulta.Where(n => n.UsuarioId == null);
+        }
 
         var pendientes = await consulta.ToListAsync();
 

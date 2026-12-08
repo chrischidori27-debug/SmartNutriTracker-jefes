@@ -1,4 +1,5 @@
-﻿using SmartNutriTracker.Servicios;
+﻿using System.Security.Claims;
+using SmartNutriTracker.Servicios;
 
 namespace SmartNutriTracker.Api
 {
@@ -7,6 +8,8 @@ namespace SmartNutriTracker.Api
         public static void MapRecomendacionesEndpoints(this WebApplication app)
         {
             var grupo = app.MapGroup("/api/recomendaciones")
+                .RequireAuthorization(policy =>
+                    policy.RequireRole("Estudiante", "Nutricionista", "Administrador"))
                 .WithTags("Recomendaciones Inteligentes (Equipo 5)");
 
             grupo.MapGet("/generar", async (
@@ -16,10 +19,22 @@ namespace SmartNutriTracker.Api
                 string sexo,
                 ObjetivoNutricional? objetivo,
                 int? usuarioId,
+                ClaimsPrincipal principal,
                 RecomendacionServicio servicio) =>
             {
                 try
                 {
+                    if (principal.IsInRole("Estudiante"))
+                    {
+                        var idPropio = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+                        if (!int.TryParse(idPropio, out var estudianteId))
+                        {
+                            return Results.Unauthorized();
+                        }
+
+                        usuarioId = estudianteId;
+                    }
+
                     var plan = await servicio.GenerarRecomendacionAsync(
                         pesoKg, altura, edad, sexo, objetivo, usuarioId);
                     return Results.Ok(plan);

@@ -1,0 +1,230 @@
+@page "/citas"
+
+@using System.ComponentModel.DataAnnotations
+@using SmartNutriTracker.Servicios
+@inject CitaNutricionalServicio ServicioCitas
+@inject SesionServicio Sesion
+@inject NavigationManager Navigation
+
+<PageTitle>Citas nutricionales | SmartNutriTracker</PageTitle>
+
+<div class="adm-page">
+    <div class="adm-head">
+        <span class="adm-tag">ATENCIÓN NUTRICIONAL</span>
+        <h1>Citas nutricionales</h1>
+        <p>Solicita una consulta y revisa el estado de tus citas.</p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(mensaje))
+    {
+        <div class="adm-msg @(esError ? "error" : "ok")">@mensaje</div>
+    }
+
+    @if (Sesion.TieneRol("Estudiante"))
+    {
+        <div class="adm-card">
+            <h2>Solicitar una cita</h2>
+            @if (nutricionistas.Count == 0)
+            {
+                <div class="adm-empty">No hay nutricionistas activos disponibles.</div>
+            }
+            else
+            {
+                <EditForm Model="solicitud" OnValidSubmit="SolicitarAsync" FormName="solicitar-cita">
+                    <DataAnnotationsValidator />
+                    <div class="adm-form">
+                        <div class="adm-field">
+                            <label>Nutricionista</label>
+                            <InputSelect @bind-Value="solicitud.NutricionistaId">
+                                <option value="0">Selecciona un nutricionista</option>
+                                @foreach (var nutricionista in nutricionistas)
+                                {
+                                    <option value="@nutricionista.Id">@nutricionista.Nombre</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="adm-field">
+                            <label>Fecha y hora</label>
+                            <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="solicitud.FechaHora" />
+                        </div>
+                        <div class="adm-field adm-wide">
+                            <label>Motivo (opcional)</label>
+                            <InputTextArea @bind-Value="solicitud.Motivo" maxlength="500" rows="3" />
+                            <ValidationMessage For="() => solicitud.Motivo" />
+                        </div>
+                    </div>
+                    <div class="adm-actions">
+                        <button class="adm-btn adm-btn-primary" type="submit" disabled="@ocupado">
+                            Enviar solicitud
+                        </button>
+                    </div>
+                </EditForm>
+            }
+        </div>
+    }
+
+    <div class="adm-card">
+        <h2>@(Sesion.TieneRol("Estudiante") ? "Mis citas" : "Solicitudes de cita")</h2>
+        @if (cargando)
+        {
+            <div class="adm-empty">Cargando citas...</div>
+        }
+        else if (citas.Count == 0)
+        {
+            <div class="adm-empty">No hay citas registradas.</div>
+        }
+        else
+        {
+            <div class="adm-table-wrap">
+                <table class="adm-table">
+                    <thead>
+                        <tr>
+                            @if (!Sesion.TieneRol("Estudiante"))
+                            {
+                                <th>ESTUDIANTE</th>
+                            }
+                            @if (!Sesion.TieneRol("Nutricionista"))
+                            {
+                                <th>NUTRICIONISTA</th>
+                            }
+                            <th>FECHA Y HORA</th>
+                            <th>MOTIVO</th>
+                            <th>ESTADO</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cita in citas)
+                        {
+                            <tr>
+                                @if (!Sesion.TieneRol("Estudiante"))
+                                {
+                                    <td>@cita.Estudiante</td>
+                                }
+                                @if (!Sesion.TieneRol("Nutricionista"))
+                                {
+                                    <td>@cita.Nutricionista</td>
+                                }
+                                <td>@cita.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@(string.IsNullOrWhiteSpace(cita.Motivo) ? "—" : cita.Motivo)</td>
+                                <td><span class="adm-badge @ClaseEstado(cita.Estado)">@cita.Estado</span></td>
+                                <td>
+                                    <div class="adm-row-actions">
+                                        @if (Sesion.TieneRol("Nutricionista", "Administrador") && cita.Estado == "Pendiente")
+                                        {
+                                            <button class="adm-btn adm-btn-sm adm-btn-primary" @onclick='() => CambiarEstadoAsync(cita.Id, "Confirmada")' disabled="@ocupado">Confirmar</button>
+                                            <button class="adm-btn adm-btn-sm adm-btn-danger" @onclick='() => CambiarEstadoAsync(cita.Id, "Rechazada")' disabled="@ocupado">Rechazar</button>
+                                        }
+                                        @if ((cita.Estado is "Pendiente" or "Confirmada") &&
+                                             (Sesion.TieneRol("Estudiante") || Sesion.TieneRol("Nutricionista", "Administrador")))
+                                        {
+                                            <button class="adm-btn adm-btn-sm" @onclick='() => CambiarEstadoAsync(cita.Id, "Cancelada")' disabled="@ocupado">Cancelar</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly FormularioSolicitud solicitud = new();
+    private List<UsuarioCitaDto> nutricionistas = [];
+    private List<CitaNutricionalDto> citas = [];
+    private string mensaje = "";
+    private bool esError;
+    private bool cargando = true;
+    private bool ocupado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Sesion.TieneRol("Estudiante", "Nutricionista", "Administrador") ||
+            Sesion.UsuarioId is not int usuarioId ||
+            string.IsNullOrWhiteSpace(Sesion.Rol))
+        {
+            Navigation.NavigateTo(Sesion.Autenticado ? "/" : "/login");
+            return;
+        }
+
+        if (Sesion.TieneRol("Estudiante"))
+        {
+            nutricionistas = await ServicioCitas.ListarNutricionistasAsync();
+        }
+
+        citas = await ServicioCitas.ListarAsync(usuarioId, Sesion.Rol);
+        cargando = false;
+    }
+
+    private async Task SolicitarAsync()
+    {
+        if (ocupado || Sesion.UsuarioId is not int estudianteId)
+        {
+            return;
+        }
+
+        ocupado = true;
+        var resultado = await ServicioCitas.SolicitarAsync(
+            estudianteId,
+            solicitud.NutricionistaId,
+            solicitud.FechaHora,
+            solicitud.Motivo);
+        mensaje = resultado.Mensaje;
+        esError = !resultado.Exito;
+
+        if (resultado.Exito)
+        {
+            solicitud.NutricionistaId = 0;
+            solicitud.FechaHora = DateTime.Now.AddDays(1);
+            solicitud.Motivo = "";
+            await RecargarAsync();
+        }
+        ocupado = false;
+    }
+
+    private async Task CambiarEstadoAsync(int citaId, string estado)
+    {
+        if (ocupado || Sesion.UsuarioId is not int usuarioId || string.IsNullOrWhiteSpace(Sesion.Rol))
+        {
+            return;
+        }
+
+        ocupado = true;
+        var resultado = await ServicioCitas.CambiarEstadoAsync(citaId, usuarioId, Sesion.Rol, estado);
+        mensaje = resultado.Mensaje;
+        esError = !resultado.Exito;
+        if (resultado.Exito)
+        {
+            await RecargarAsync();
+        }
+        ocupado = false;
+    }
+
+    private async Task RecargarAsync()
+    {
+        if (Sesion.UsuarioId is int usuarioId && !string.IsNullOrWhiteSpace(Sesion.Rol))
+        {
+            citas = await ServicioCitas.ListarAsync(usuarioId, Sesion.Rol);
+        }
+    }
+
+    private static string ClaseEstado(string estado) => estado switch
+    {
+        "Confirmada" => "adm-badge-ok",
+        "Rechazada" or "Cancelada" => "adm-badge-off",
+        _ => ""
+    };
+
+    private sealed class FormularioSolicitud
+    {
+        public int NutricionistaId { get; set; }
+
+        public DateTime FechaHora { get; set; } = DateTime.Now.AddDays(1);
+
+        [StringLength(500, ErrorMessage = "El motivo no puede superar los 500 caracteres.")]
+        public string? Motivo { get; set; }
+    }
+}

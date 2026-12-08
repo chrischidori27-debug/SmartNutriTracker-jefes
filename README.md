@@ -54,8 +54,10 @@ Este README resume el estado funcional y las decisiones de integración para que
 - **Rama de entrega:** `main`.
 - **Solución:** `SmartNutriTracker.slnx`; el proyecto web está en `SmartNutriTracker/SmartNutriTracker.csproj`.
 - **Arquitectura actual:** aplicación web Blazor Web App con renderizado interactivo en servidor, .NET 10, Entity Framework Core y SQL Server.
-- **Integración de grupos:** las funciones de autenticación y alimentos, Equipo 2 (perfiles y seguimiento), Equipo 4 (consumos y hábitos), Equipo 5 (recomendaciones) y Equipo 6 (alertas, notificaciones y logs) están adaptadas en esta misma aplicación. No se agregó como segundo sistema la solución API/WASM independiente de la rama final del Equipo 2.
+- **Integración de grupos:** las funciones de los seis equipos están adaptadas en esta misma aplicación Blazor; no se agregó como segundo sistema la solución API/WASM independiente de la rama final del Equipo 2.
 - **Datos:** la base LocalDB y sus registros de prueba viven en la computadora donde se creó la base; GitHub contiene el código, no copia esa base ni sincroniza los datos locales.
+- **Autenticación:** la interfaz Blazor usa su sesión interactiva. La API REST usa JWT Bearer y requiere un secreto local configurado antes de iniciar la aplicación.
+- **Pruebas:** `SmartNutriTracker.Tests` contiene pruebas unitarias para JWT e IMC; el workflow de GitHub Actions restaura, compila y ejecuta las pruebas.
 
 ### Módulos integrados y ubicación del código
 
@@ -69,13 +71,14 @@ Las rutas de esta tabla son relativas a la carpeta `SmartNutriTracker/`.
 | Equipo 4: consumos y hábitos | Registro diario de consumos y hábitos, validación de registros, historial propio o de estudiantes seleccionados por personal, detalle de alimentos e impresión. | `Components/Pages/ConsumoAlimentos.razor`, `Components/Pages/HabitosDiarios.razor`, `Components/Pages/HistorialHabitos.razor`, `Servicios/ConsumoServicio.cs`, `Servicios/HabitoServicio.cs` |
 | Equipo 5: recomendaciones | Recomendaciones de menús según perfil, objetivo y cálculos nutricionales, con resumen de comidas y nutrientes. | `Components/Pages/Recomendaciones.razor`, `Servicios/RecomendacionServicio.cs`, `Servicios/CalculosNutricionales.cs` |
 | Equipo 6: alertas y notificaciones | Bandeja por usuario, recordatorios, alertas, contador de no leídas, auditoría, logs globales y documentación OpenAPI/Swagger. | `Components/Pages/Notificaciones.razor`, `Servicios/NotificacionServicio.cs`, `Servicios/AlertaServicio.cs`, `Logging/`, `Middleware/`, `Api/NotificacionesEndpoints.cs` |
+| Citas nutricionales (alcance del PDF) | Solicitud de cita por estudiantes; confirmación, rechazo y cancelación por las personas autorizadas; disponibilidad por nutricionista. | `Components/Pages/Citas.razor`, `Servicios/CitaNutricionalServicio.cs`, `Modelos/CitaNutricional.cs` |
 
 ### Decisiones y límites que deben conservarse
 
 - Los cambios de grupos se adaptan a las entidades, servicios, navegación y estilos de la aplicación Blazor existente; no se deben copiar soluciones paralelas completas ni reemplazar la aplicación.
 - No borrar ni recrear la base de datos para integrar cambios. La aplicación crea la estructura inicial y aplica las adiciones previstas; los datos de LocalDB son locales y deben conservarse al desarrollar.
 - La sesión se mantiene en el circuito interactivo de Blazor. Actualmente no es una autenticación persistente: al recargar la página o reiniciar la aplicación puede ser necesario iniciar sesión otra vez.
-- JWT y la autorización de endpoints de API todavía están pendientes. Los permisos actuales en el menú y las páginas no deben confundirse con protección JWT de la API.
+- JWT protege los endpoints de API; la sesión interactiva de Blazor es independiente y no persiste al recargar la página o reiniciar la aplicación.
 - El panel presenta rangos generales de IMC únicamente como referencia visual. Para menores de edad, la interpretación clínica requiere percentiles por edad y sexo; no presentar el valor del panel como diagnóstico.
 - No guardar contraseñas, tokens, cadenas de conexión con credenciales, bases de datos locales ni ejecutables publicados en Git. Configurar credenciales y cadenas privadas en la computadora de desarrollo.
 
@@ -90,17 +93,30 @@ Las rutas de esta tabla son relativas a la carpeta `SmartNutriTracker/`.
    ```
 
 3. Revisar `SmartNutriTracker/appsettings.json`. La cadena predeterminada usa `(localdb)\MSSQLLocalDB`; LocalDB es específica de Windows. En otro sistema operativo, configurar una instancia SQL Server compatible y accesible desde esa computadora. No copiar la base física de otra persona ni añadir credenciales privadas al repositorio.
-4. Restaurar, compilar y ejecutar desde la raíz:
+4. Configurar el secreto JWT en User Secrets (no lo guardes en `appsettings.json` ni en Git). Desde PowerShell:
+
+   ```powershell
+   $bytes = New-Object byte[] 48
+   [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+   dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --project SmartNutriTracker/SmartNutriTracker.csproj
+   ```
+
+5. Restaurar, compilar, probar y ejecutar desde la raíz:
 
    ```bash
    dotnet restore SmartNutriTracker.slnx
-   dotnet build SmartNutriTracker.slnx
+   dotnet test SmartNutriTracker.slnx
    dotnet run --project SmartNutriTracker/SmartNutriTracker.csproj
    ```
 
-5. Abrir la dirección local que indique `dotnet run`. Para probar las funciones de cada rol, usar una base de desarrollo con usuarios de prueba propios; las cuentas y datos de LocalDB de otra computadora no se descargan con el repositorio.
+6. Abrir la dirección local que indique `dotnet run`. Para crear los datos de demostración en una base de desarrollo, habilita el seeder solo localmente:
 
-La compilación de la solución es la validación automatizada disponible actualmente. No hay un proyecto de pruebas automatizadas incluido en la solución; al agregar uno, actualizar esta sección con sus comandos.
+   ```powershell
+   dotnet user-secrets set "DemoData:Enabled" "true" --project SmartNutriTracker/SmartNutriTracker.csproj
+   dotnet user-secrets set "DemoData:Password" "<contraseña local de demostración>" --project SmartNutriTracker/SmartNutriTracker.csproj
+   ```
+
+   El seeder solo corre en `Development`, es idempotente y crea los usuarios, perfiles y registros sintéticos descritos más abajo. Desactiva `DemoData:Enabled` o elimina esos secretos cuando ya no necesites los datos; no uses cuentas de demostración en producción. Las cuentas y datos de LocalDB de otra computadora no se descargan con el repositorio.
 
 ## 🎯 Objetivos
 
@@ -122,10 +138,10 @@ Esta área se enfoca en proteger el acceso a la plataforma, administrar los perf
 
 | Código | Historia de usuario | ¿Cómo la aborda SmartNutriTracker? |
 |---|---|---|
-| HU-01 | Registro de usuarios con roles | Mediante un formulario de registro que solicita nombre, correo, contraseña y rol. Los datos se validan y almacenan en SQL Server, protegiendo las contraseñas mediante hash. |
+| HU-01 | Registro de usuarios con roles | El registro público crea estudiantes. Las cuentas de personal se crean desde la administración de usuarios; las contraseñas se almacenan mediante hash. |
 | HU-02 | Inicio de sesión | Mediante la validación del correo electrónico y la contraseña, verificando las credenciales almacenadas y el estado de la cuenta. |
-| HU-03 | Autenticación mediante JWT | Se contempla la incorporación de tokens JWT para gestionar la autenticación y proteger el acceso a los recursos. |
-| HU-04 | Gestión de roles y permisos | Mediante los roles Administrador, Docente, Estudiante y Nutricionista, que permiten diferenciar las responsabilidades de cada perfil. |
+| HU-03 | Autenticación mediante JWT | `POST /api/auth/login` emite tokens Bearer y la API valida firma, emisor, audiencia y expiración. |
+| HU-04 | Gestión de roles y permisos | Los roles Administrador, Docente, Estudiante y Nutricionista controlan el acceso a páginas y endpoints; los estudiantes solo consultan sus propios menús y notificaciones. |
 | HU-05 | Registro de auditoría | Mediante la tabla `LogsAuditoria`, diseñada para almacenar eventos y operaciones realizadas dentro del sistema. |
 
 ### Equipo 2: Perfiles y seguimiento estudiantil
@@ -194,8 +210,8 @@ Las historias de usuario se encuentran en distintas etapas de desarrollo. La sig
 |---|---|
 | HU-01 | Implementada: registro y validación de usuarios. |
 | HU-02 | Parcial: valida credenciales y mantiene la sesión en el circuito interactivo de Blazor; la persistencia tras recargar o reiniciar la aplicación sigue pendiente. |
-| HU-03 | Pendiente: integración de JWT. |
-| HU-04 | Parcial: el menú y las páginas aplican permisos por rol; el registro público todavía permite elegir roles de personal y la API no tiene autorización JWT. |
+| HU-03 | Implementada para la API: login JWT y autorización Bearer en endpoints protegidos. La sesión interactiva de Blazor es independiente y no persiste tras recargar. |
+| HU-04 | Implementada: permisos por rol en páginas y API; el registro público solo permite crear estudiantes. |
 | HU-05 | Parcial: hay auditoría persistida y consulta de eventos, pero no todas las acciones registran de forma consistente al usuario que las ejecutó. |
 | HU-08–HU-11 | Implementadas: perfiles, consulta propia de estudiante, actualización con validación, panel del personal, gráficas de tendencia y reporte semanal imprimible. |
 | HU-14 | Implementada: registro y consulta de alimentos con información nutricional. |
@@ -203,6 +219,10 @@ Las historias de usuario se encuentran en distintas etapas de desarrollo. La sig
 | HU-16 | Implementada: creación de menús diarios y administración de sus alimentos. |
 | HU-17 | Implementada: resumen nutricional de menús y alimentos. |
 | HU-19–HU-22 | Implementadas: consumo de alimentos, hábitos diarios e historial comparativo con detalle de alimentos, impresión y validación de registros. |
+| HU-23–HU-26 | Implementadas: recomendaciones personalizadas, cálculo de IMC, objetivos, menús sugeridos y resumen nutricional. |
+| HU-27–HU-29 | Implementadas: alertas, notificaciones, recordatorios, logs y auditoría. |
+| HU-32 | Implementada: documento OpenAPI y Swagger UI. |
+| Citas nutricionales | Implementadas: el estudiante solicita una fecha/hora y nutricionista; nutricionista confirma o rechaza; estudiante o nutricionista pueden cancelar. No se permite más de una cita activa con el mismo nutricionista a la misma hora. |
 
 Estas historias constituyen la base funcional del proyecto y orientan su evolución hacia una plataforma integral de gestión nutricional educativa.
 
@@ -213,7 +233,9 @@ Estas historias constituyen la base funcional del proyecto y orientan su evoluci
 - **Nutricionista:** alimentos, menús, panel y seguimiento de estudiantes, recomendaciones y notificaciones.
 - **Administrador:** gestión de usuarios y seguridad, además de las funciones de panel, seguimiento, historial y nutrición.
 
-El menú oculta las opciones de otros perfiles y las páginas protegidas comprueban el rol. La sesión actual vive en el circuito interactivo: cerrar sesión la termina y recargar o reiniciar la aplicación requiere iniciar sesión otra vez. Esto no sustituye la autenticación JWT ni protege todavía los endpoints de la API.
+El menú oculta las opciones de otros perfiles y las páginas protegidas comprueban el rol. La sesión de la interfaz vive en el circuito interactivo; cerrar sesión la termina y recargar o reiniciar la aplicación requiere iniciar sesión otra vez. Los clientes de la API deben autenticarse por separado con JWT.
+
+Los menús diarios creados por nutricionistas quedan asociados al usuario responsable, pero actualmente la interfaz de estudiantes no incluye una pantalla para consultar esos menús. El endpoint de nutrición permite consultar únicamente el resumen de un menú propio cuando se conoce su ID; las recomendaciones generadas son una función distinta.
 
 ### Rutas principales
 
@@ -224,6 +246,7 @@ El menú oculta las opciones de otros perfiles y las páginas protegidas comprue
 | `/panel-estudiantes`, `/estudiantes` | Administrador, Docente y Nutricionista | Resumen, perfiles, controles y reportes del alumnado. |
 | `/alimentos`, `/menus` | Administrador y Nutricionista | Gestión nutricional y menús diarios. |
 | `/recomendaciones` | Administrador, Nutricionista y Estudiante | Recomendaciones nutricionales. |
+| `/citas` | Administrador, Nutricionista y Estudiante | Solicitud y gestión de citas nutricionales. |
 | `/notificaciones` | Usuario con sesión iniciada | Bandeja de alertas, recordatorios y notificaciones. |
 | `/usuarios`, `/seguridad`, `/swagger` | Administrador | Administración, seguridad y documentación de API. |
 
@@ -275,6 +298,7 @@ El proyecto utiliza **SQL Server LocalDB** como motor de base de datos.
 | MenuAlimentos | Relaciona los alimentos con los menús. |
 | LogsAuditoria | Almacena registros de auditoría. |
 | Notificaciones | Alertas, recordatorios, resúmenes de recomendaciones y estado de lectura. |
+| CitasNutricionales | Solicitudes de cita, profesional, fecha/hora, motivo y estado; una cita activa por nutricionista y horario. |
 | PerfilesEstudiante / HistorialFisico | Perfil estudiantil, objetivo y controles físicos de peso, altura e IMC. |
 | ConsumosAlimentos / HabitosDiarios | Consumos de alimentos y registros diarios de hábitos. |
 
@@ -351,7 +375,7 @@ Abre `SmartNutriTracker/appsettings.json` y verifica que la cadena de conexión 
 }
 ```
 
-Al iniciar, la aplicación ejecuta `EnsureCreatedAsync()` y una creación condicional de la tabla `Notificaciones` para instalaciones existentes. `EnsureCreatedAsync()` no es un sistema de migraciones para actualizar automáticamente tablas existentes: revisa los cambios de esquema antes de reutilizar una base antigua y nunca borres la base para “actualizarla” sin respaldo.
+Al iniciar, la aplicación ejecuta `EnsureCreatedAsync()` y asegura condicionalmente las tablas añadidas para instalaciones existentes, incluida `CitasNutricionales`, sin borrar datos. `EnsureCreatedAsync()` no es un sistema de migraciones para actualizar automáticamente tablas existentes: revisa los cambios de esquema antes de reutilizar una base antigua y nunca borres la base para “actualizarla” sin respaldo.
 
 ### 4. Restaurar dependencias
 
@@ -372,6 +396,8 @@ dotnet run --project SmartNutriTracker/SmartNutriTracker.csproj
 ```
 
 Abre la dirección local que indique `dotnet run`. La cadena de conexión predeterminada usa SQL Server LocalDB de Windows; en otro sistema operativo configura una instancia compatible y accesible. No se debe subir la base de datos local ni credenciales privadas al repositorio.
+
+La aplicación requiere `Jwt:SigningKey` con al menos 32 bytes, configurado mediante User Secrets o la variable de entorno `Jwt__SigningKey`. Para emitir tokens, usa `POST /api/auth/login` con `{ "correo": "...", "contrasena": "..." }` y envía el token en `Authorization: Bearer <token>`. `POST /api/auth/registro` solo crea cuentas de estudiante.
 
 ## 📁 Estructura del proyecto
 
@@ -438,11 +464,14 @@ SmartNutriTracker/
 
 SmartNutriTracker contempla medidas de protección de información:
 
-- Contraseñas almacenadas mediante hash.
+- Contraseñas almacenadas mediante hash y tokens JWT firmados con una clave local no versionada.
 - Validación de datos durante el registro.
 - Comprobación de correos electrónicos duplicados.
-- Validación de campos y roles existentes en el registro.
+- Restricción del registro público al rol Estudiante; el personal requiere una cuenta creada por administración.
+- Autorización de endpoints API y control de propiedad de menús/notificaciones para estudiantes.
 - Separación de responsabilidades mediante servicios y modelos.
+
+No uses las credenciales de demostración en producción. Protege los User Secrets y genera una clave JWT distinta por entorno.
 
 ## 👥 Equipo de desarrollo
 
@@ -471,9 +500,22 @@ Proyecto académico desarrollado como parte de la asignatura de **Programación 
 
 - **HU-27 – Alertas:** al agregar o quitar alimentos de un menú se evalúa el total del día por estudiante. Si supera `CaloriasMaximas`, baja de `CaloriasMinimas` o supera `PorcentajeGrasaMaximo`, se crea una alerta para todos los docentes. También se pueden evaluar todas con `POST /api/alertas/evaluar` o con el botón "Evaluar alertas de hoy".
 - **HU-28 – Recordatorios y bandeja:** al iniciar la aplicación (y desde el botón "Generar recordatorios" o `POST /api/notificaciones/recordatorios`) se crea un recordatorio para cada usuario activo que aún no registró menú en la fecha actual. La página `/notificaciones` usa el mismo estilo visual que Recomendaciones y el menú lateral muestra una insignia verde con el número de notificaciones sin leer, leída desde la base de datos y actualizada automáticamente al marcar como leídas.
-- **Notificación por recomendación:** al generar una recomendación desde la interfaz o desde la API se guarda automáticamente un resumen en la bandeja. Si hay sesión iniciada, se dirige a ese usuario; si no, queda como notificación general.
+- **Notificación por recomendación:** al generar una recomendación desde la interfaz o desde la API se guarda automáticamente un resumen en la bandeja, vinculado al usuario autenticado cuando corresponda.
 - **HU-29 – Logs:** logger global a archivo (`logs/smartnutri-AAAAMMDD.log`), filtros configurables en `appsettings.json`, middleware de solicitudes/errores y auditoría en `LogsAuditoria`. Las últimas líneas se consultan en `GET /api/logs`.
 - **HU-32 – Swagger:** UI en `/swagger`, documento OpenAPI en `/openapi/v1.json`. Incluye todos los grupos: Alimentos, Nutrición, Recomendaciones, Notificaciones, Alertas y Logs.
+- **JWT:** `POST /api/auth/login` entrega un token para usar los endpoints protegidos; `POST /api/auth/registro` permite el alta pública de estudiantes. La consulta nutricional de un menú por un estudiante solo permite su propio menú.
+
+### Usuarios de demostración local
+
+Al activar el seeder de desarrollo, se crean estas cuentas con la contraseña local configurada en `DemoData:Password`:
+
+| Rol | Correo |
+|---|---|
+| Nutricionista | `camilo@smartnutri.com`, `americo@smartnutri.com`, `guzman@smartnutri.com`, `oliver@smartnutri.com`, `chris@smartnutri.com` |
+| Estudiante | `estudiante1@smartnutri.com`, `estudiante2@smartnutri.com` |
+| Docente | `docente1@smartnutri.com`, `docente2@smartnutri.com` |
+
+El seeder también añade alimentos de ejemplo y datos sintéticos para los dos estudiantes. No publica la contraseña ni los hashes en el repositorio.
 
 ### Endpoints nuevos
 
